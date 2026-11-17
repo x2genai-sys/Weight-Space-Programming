@@ -1,0 +1,7 @@
+numpy>=1.26
+gymnasium>=0.29          # CartPole for A2
+google-genai>=1.0        # Gemini provider
+openai>=1.40             # OpenAI-compatible provider (llama.cpp server)
+# Only needed for the LeNet suite in A1:
+torch
+torchvision

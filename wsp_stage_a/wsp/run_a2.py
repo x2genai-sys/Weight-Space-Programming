@@ -1,0 +1,85 @@
+"""A2 (WRITE): the programmer LLM hand-writes weights from a spec; we score them by running them.
+
+  python -m wsp.run_a2 --provider gemini --tasks xor2d circle2d cartpole --rounds 1 --trials 3
+  python -m wsp.run_a2 --provider openai --rounds 6          # feedback budget (= 'forward passes')
+
+--rounds 1  : zero-shot, no environment feedback (paper's 0-forward-pass regime)
+--rounds k  : after each attempt the harness runs the net, reports the score, and the LLM revises
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+
+import numpy as np
+
+from .llm import LLM, add_llm_args
+from .mock import mock_write
+from .nets import init_mlp
+from .serialize import parse_written_weights
+from .write_tasks import TASKS, base_prompt, compact_json, evaluate, feedback_section, spec
+
+
+def run_trial(llm, task, rounds, temperature, trial):
+    history, best_curve, best, records = [], [], 0.0, []
+    for r in range(1, rounds + 1):
+        prompt = base_prompt(task) + feedback_section(history)
+        text = llm.complete(prompt, temperature=temperature, sample_idx=trial * 100 + r)
+        state, err = parse_written_weights(text, spec(task))
+        if state is None:
+            score, detail, js = 0.0, "invalid", None
+        else:
+            score, detail = evaluate(task, state)
+            js = compact_json(state)
+        best = max(best, score)
+        best_curve.append(best)
+        history.append(dict(json=js, score=score, detail=detail, error=err))
+        records.append(dict(task=task, trial=trial, round=r, score=score, detail=detail, error=err, prompt=prompt, response=text))
+        print(f"  {task} trial {trial} round {r}: {'ERROR ' + err if err else detail}  (best {best:.3f})")
+    return best_curve, records
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    add_llm_args(ap)
+    ap.add_argument("--tasks", nargs="+", default=list(TASKS), choices=list(TASKS))
+    ap.add_argument("--rounds", type=int, default=1)
+    ap.add_argument("--trials", type=int, default=3)
+    ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument("--out", default="results/a2")
+    a = ap.parse_args()
+
+    llm = LLM(a.provider, a.model, a.base_url, a.rpm, a.max_tokens, a.cache_dir, mock_fn=mock_write if a.provider == "mock" else None)
+    run_dir = os.path.join(a.out, f"{a.provider}_{(llm.model if a.provider != 'mock' else 'mock').replace('/', '_')}_{int(time.time())}")
+    os.makedirs(run_dir, exist_ok=True)
+    all_records, summary = [], {}
+    for task in a.tasks:
+        print(f"\n## {task}")
+        curves = []
+        for t in range(a.trials):
+            c, recs = run_trial(llm, task, a.rounds, a.temperature, t)
+            curves.append(c)
+            all_records += recs
+        # baselines: random nets (same scale as standard init)
+        rng = np.random.default_rng(0)
+        rnd = [evaluate(task, init_mlp(TASKS[task]["layers"], rng))[0] for _ in range(20)]
+        summary[task] = dict(mean_best_by_round=np.mean(curves, 0).tolist(), per_trial_final=[c[-1] for c in curves],
+                             random_baseline_mean=float(np.mean(rnd)), random_baseline_max=float(np.max(rnd)))
+    with open(os.path.join(run_dir, "records.jsonl"), "w") as fh:
+        for r in all_records:
+            fh.write(json.dumps(r) + "\n")
+    with open(os.path.join(run_dir, "summary.json"), "w") as fh:
+        json.dump(dict(provider=a.provider, model=llm.model, rounds=a.rounds, trials=a.trials, tasks=summary), fh, indent=1)
+
+    print("\n=== A2 summary (score in [0,1]; best-so-far, mean over trials) ===")
+    print(f"provider={a.provider} model={llm.model}  LLM calls={llm.calls} cache hits={llm.cache_hits}")
+    for task, s in summary.items():
+        curve = " -> ".join(f"{v:.2f}" for v in s["mean_best_by_round"])
+        print(f"{task:10s} by round: {curve}   | random nets: mean {s['random_baseline_mean']:.2f}, max {s['random_baseline_max']:.2f}")
+    print(f"logs: {run_dir}")
+
+
+if __name__ == "__main__":
+    main()

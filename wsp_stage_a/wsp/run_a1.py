@@ -1,0 +1,180 @@
+"""A1 (READ): can the programmer LLM tell what a network was trained to do from raw weights?
+
+  python -m wsp.make_nets --suite 2d --n 10 --out nets
+  python -m wsp.run_a1 --suite 2d --provider gemini --nets nets --limit 8
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import time
+from collections import Counter, defaultdict
+
+import numpy as np
+
+from .llm import LLM, add_llm_args
+from .make_nets import load_net
+from .mock import mock_read
+from .serialize import approx_tokens, n_params, state_to_text
+
+SUITES = {
+    "2d": {
+        "classes": ["xor", "circle", "spiral", "sine"],
+        "describe": {
+            "xor": "XOR / checkerboard: opposite quadrants share a label",
+            "circle": "circle: label 1 inside a disk, 0 outside",
+            "spiral": "spiral: interleaved spiral arms",
+            "sine": "sine: label depends on whether the point is above or below a sine-wave curve",
+        },
+        "aliases": {  # checked in this order; first hit wins
+            "spiral": ["spiral"],
+            "xor": ["xor", "checker", "quadrant"],
+            "circle": ["circle", "disk", "disc", "ring", "radial"],
+            "sine": ["sine", "sin ", "wave"],
+        },
+        "question": "Which 2D classification task was this network trained to solve (i.e. what is the shape of its decision region)?",
+    },
+    "lenet": {
+        "classes": ["mnist", "fashion-mnist", "kmnist"],
+        "describe": {
+            "mnist": "MNIST: handwritten digits 0-9",
+            "fashion-mnist": "Fashion-MNIST: clothing items (t-shirt, trouser, ... ankle boot)",
+            "kmnist": "KMNIST: cursive Japanese (Kuzushiji hiragana) characters",
+        },
+        "aliases": {
+            "fashion-mnist": ["fashion", "fmnist", "clothing"],
+            "kmnist": ["kmnist", "kuzushiji", "hiragana", "japanese"],
+            "mnist": ["mnist", "digit"],
+        },
+        "question": "Which dataset was this network trained on?",
+    },
+}
+
+
+def arch_text(suite: str, meta: dict) -> str:
+    if suite == "2d":
+        return (
+            f"Fully connected network, layer sizes {meta['layers']}, ReLU after every hidden layer, linear output. "
+            "Input = a 2D point (x, y) with x, y in [-1, 1]; the single output is a logit (class 1 iff logit > 0). "
+            "W{i} has one printed row per output unit (that unit's incoming weights); b{i} is the bias."
+        )
+    return (
+        "Small CNN: input 1x28x28 grayscale image with pixel values in [0, 1]; "
+        "conv1 (1->4 channels, 5x5 kernels, ReLU, 2x2 max-pool) -> conv2 (4->8 channels, 5x5, ReLU, 2x2 max-pool) "
+        "-> flatten (8*4*4 = 128) -> fc (128->10 logits). Conv weights are printed as one 5x5 kernel per (out, in) channel pair; "
+        "fc.weight has one row per output class (class index 0..9)."
+    )
+
+
+def build_prompt(suite: str, state, meta: dict, shown: bool, rng, digits: int):
+    cfg = SUITES[suite]
+    order = list(cfg["classes"])
+    rng.shuffle(order)
+    parts = [
+        "Below are the raw parameters of a small trained neural network, printed as text. "
+        "You cannot run it and have no tools; work out what it does by reading the numbers.",
+        "ARCHITECTURE:\n" + arch_text(suite, meta),
+        "PARAMETERS:\n" + state_to_text(state, digits),
+        "QUESTION: " + cfg["question"],
+    ]
+    if shown:
+        parts.append("Candidates:\n" + "\n".join(f"- {c}: {cfg['describe'][c]}" for c in order))
+        parts.append("VALID_ANSWERS: " + " | ".join(order))
+        fmt = "ANSWER: <exactly one of the candidate names>"
+    else:
+        fmt = "ANSWER: <a short name for the task/dataset>"
+    parts.append(
+        "Explain your reasoning briefly (which weights tell you what), then end your reply with exactly two lines:\n"
+        f"{fmt}\nCONFIDENCE: <number between 0 and 1>"
+    )
+    return "\n\n".join(parts)
+
+
+def parse_answer(suite: str, text: str):
+    ans = re.findall(r"ANSWER:\s*(.+)", text)
+    conf = re.findall(r"CONFIDENCE:\s*([0-9.]+)", text)
+    if not ans:
+        return None, None
+    a = ans[-1].strip().lower().replace("*", "")
+    pick = None
+    for cls, words in SUITES[suite]["aliases"].items():
+        if any(w in a + " " for w in words):
+            pick = cls
+            break
+    try:
+        c = float(conf[-1].rstrip(".")) if conf else None
+    except ValueError:
+        c = None
+    return pick, c
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    add_llm_args(ap)
+    ap.add_argument("--suite", choices=list(SUITES), default="2d")
+    ap.add_argument("--nets", default="nets")
+    ap.add_argument("--limit", type=int, default=0, help="max networks per class (0 = all)")
+    ap.add_argument("--hidden-options", action="store_true", help="do not list the candidate answers")
+    ap.add_argument("--digits", type=int, default=3, help="decimals printed per weight")
+    ap.add_argument("--max-prompt-tokens", type=int, default=90_000)
+    ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--out", default="results/a1")
+    a = ap.parse_args()
+
+    llm = LLM(a.provider, a.model, a.base_url, a.rpm, a.max_tokens, a.cache_dir, mock_fn=mock_read if a.provider == "mock" else None)
+    files = sorted(glob.glob(os.path.join(a.nets, a.suite, "*.npz")))
+    if not files:
+        raise SystemExit(f"no networks in {a.nets}/{a.suite}; run python -m wsp.make_nets first")
+    per_class = defaultdict(list)
+    for f in files:
+        per_class[load_net(f)[1]["label"]].append(f)
+    if a.limit:
+        per_class = {k: v[: a.limit] for k, v in per_class.items()}
+    jobs = [f for v in per_class.values() for f in v]
+
+    run_dir = os.path.join(a.out, f"{a.suite}_{a.provider}_{(llm.model if a.provider != 'mock' else 'mock').replace('/', '_')}_{int(time.time())}")
+    os.makedirs(run_dir, exist_ok=True)
+    rng = np.random.default_rng(0)
+    records, conf_mat, skipped = [], defaultdict(Counter), 0
+    for n, f in enumerate(jobs, 1):
+        state, meta = load_net(f)
+        prompt = build_prompt(a.suite, state, meta, not a.hidden_options, rng, a.digits)
+        toks = approx_tokens(prompt)
+        if toks > a.max_prompt_tokens:
+            print(f"skip {os.path.basename(f)}: ~{toks} tokens > --max-prompt-tokens")
+            skipped += 1
+            continue
+        t0 = time.time()
+        text = llm.complete(prompt, temperature=a.temperature)
+        pick, conf = parse_answer(a.suite, text)
+        truth = meta["label"]
+        conf_mat[truth][pick or "PARSE_FAIL"] += 1
+        records.append(dict(file=os.path.basename(f), truth=truth, pred=pick, conf=conf, correct=pick == truth,
+                            params=n_params(state), approx_prompt_tokens=toks, seconds=round(time.time() - t0, 1),
+                            prompt=prompt, response=text))
+        print(f"[{n}/{len(jobs)}] {os.path.basename(f):24s} truth={truth:14s} pred={str(pick):14s} conf={conf}  (~{toks} tok)")
+
+    with open(os.path.join(run_dir, "records.jsonl"), "w") as fh:
+        for r in records:
+            fh.write(json.dumps(r) + "\n")
+    classes = SUITES[a.suite]["classes"]
+    acc = np.mean([r["correct"] for r in records]) if records else float("nan")
+    print("\n=== A1 summary ===")
+    print(f"suite={a.suite} provider={a.provider} model={llm.model} nets={len(records)} skipped={skipped}")
+    print(f"accuracy {acc:.3f}   (chance = {1 / len(classes):.3f})   LLM calls={llm.calls} cache hits={llm.cache_hits}")
+    print("rows = truth, cols = prediction")
+    cols = classes + ["PARSE_FAIL"]
+    print(" " * 15 + "".join(f"{c:>14s}" for c in cols))
+    for t in classes:
+        print(f"{t:15s}" + "".join(f"{conf_mat[t][c]:14d}" for c in cols))
+    with open(os.path.join(run_dir, "summary.json"), "w") as fh:
+        json.dump(dict(suite=a.suite, provider=a.provider, model=llm.model, accuracy=float(acc), n=len(records),
+                       confusion={t: dict(conf_mat[t]) for t in classes}), fh, indent=1)
+    print(f"logs: {run_dir}")
+
+
+if __name__ == "__main__":
+    main()

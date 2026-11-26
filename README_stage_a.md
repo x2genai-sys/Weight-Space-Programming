@@ -89,7 +89,7 @@ For multi-round A2 (`--rounds > 1`) each re-run advances every trial by one roun
 
 Scope for now: Claude models via `claude-cli` (sonnet, opus). Gemini and local Qwen were only used for early plumbing
 checks (Qwen3-Coder-30B: A1 near chance at 25-33%; see `results/analysis/circle2d_experiment_summary.md` for its A2 circle runs).
-Exact commands for every step are in `wsp_stage_a/commands.md`.
+Exact commands for every step, in run order, are in `wsp_stage_a/commands.md` (see the section "Next experiments: step-by-step run order").
 
 ### Done
 * Harness: `claude-cli` provider (empty temp dir, no tools, no MCP, user settings ignored, monotonic timeouts, caching),

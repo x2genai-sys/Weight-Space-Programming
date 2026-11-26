@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import glob
 import json
 import os
@@ -15,7 +16,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from .llm import LLM, add_llm_args
+from .llm import MANUAL_HELP, PendingManual, add_llm_args, make_llm
 from .make_nets import load_net
 from .mock import mock_read
 from .serialize import approx_tokens, n_params, state_to_text
@@ -52,6 +53,23 @@ SUITES = {
         "question": "Which dataset was this network trained on?",
     },
 }
+
+
+def wilson(k: int, n: int, z: float = 1.96):
+    """95% Wilson score interval for k successes out of n."""
+    if n == 0:
+        return float("nan"), float("nan")
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return float(c - h), float(c + h)
+
+
+def shuffle_state(state, rng):
+    """Control: permute every tensor's entries at random. Keeps shapes and each tensor's value
+    distribution, destroys all learned structure. A reader that really reads weights should fall to chance."""
+    return {k: rng.permutation(v.ravel()).reshape(v.shape) for k, v in state.items()}
 
 
 def arch_text(suite: str, meta: dict) -> str:
@@ -112,6 +130,7 @@ def parse_answer(suite: str, text: str):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)  # show progress live even when piped (| tee)
     ap = argparse.ArgumentParser()
     add_llm_args(ap)
     ap.add_argument("--suite", choices=list(SUITES), default="2d")
@@ -119,12 +138,14 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="max networks per class (0 = all)")
     ap.add_argument("--hidden-options", action="store_true", help="do not list the candidate answers")
     ap.add_argument("--digits", type=int, default=3, help="decimals printed per weight")
+    ap.add_argument("--shuffle", choices=["none", "tensor"], default="none",
+                    help="control: randomly permute each tensor's entries before showing it (accuracy should drop to chance)")
     ap.add_argument("--max-prompt-tokens", type=int, default=90_000)
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--out", default="results/a1")
     a = ap.parse_args()
 
-    llm = LLM(a.provider, a.model, a.base_url, a.rpm, a.max_tokens, a.cache_dir, mock_fn=mock_read if a.provider == "mock" else None)
+    llm = make_llm(a, mock_fn=mock_read if a.provider == "mock" else None)
     files = sorted(glob.glob(os.path.join(a.nets, a.suite, "*.npz")))
     if not files:
         raise SystemExit(f"no networks in {a.nets}/{a.suite}; run python -m wsp.make_nets first")
@@ -135,36 +156,48 @@ def main():
         per_class = {k: v[: a.limit] for k, v in per_class.items()}
     jobs = [f for v in per_class.values() for f in v]
 
-    run_dir = os.path.join(a.out, f"{a.suite}_{a.provider}_{(llm.model if a.provider != 'mock' else 'mock').replace('/', '_')}_{int(time.time())}")
+    run_dir = os.path.join(a.out, f"{a.suite}{'_SHUFFLED' if a.shuffle != 'none' else ''}_{a.provider}_{llm.model.replace('/', '_')}_{int(time.time())}")
     os.makedirs(run_dir, exist_ok=True)
     rng = np.random.default_rng(0)
     records, conf_mat, skipped = [], defaultdict(Counter), 0
     for n, f in enumerate(jobs, 1):
         state, meta = load_net(f)
+        if a.shuffle == "tensor":
+            state = shuffle_state(state, np.random.default_rng(12345 + n))
         prompt = build_prompt(a.suite, state, meta, not a.hidden_options, rng, a.digits)
         toks = approx_tokens(prompt)
         if toks > a.max_prompt_tokens:
             print(f"skip {os.path.basename(f)}: ~{toks} tokens > --max-prompt-tokens")
             skipped += 1
             continue
-        t0 = time.time()
-        text = llm.complete(prompt, temperature=a.temperature)
+        t0 = time.monotonic()
+        try:
+            text = llm.complete(prompt, temperature=a.temperature)
+        except PendingManual:
+            continue
         pick, conf = parse_answer(a.suite, text)
         truth = meta["label"]
         conf_mat[truth][pick or "PARSE_FAIL"] += 1
         records.append(dict(file=os.path.basename(f), truth=truth, pred=pick, conf=conf, correct=pick == truth,
-                            params=n_params(state), approx_prompt_tokens=toks, seconds=round(time.time() - t0, 1),
+                            params=n_params(state), approx_prompt_tokens=toks, seconds=round(time.monotonic() - t0, 1),
                             prompt=prompt, response=text))
         print(f"[{n}/{len(jobs)}] {os.path.basename(f):24s} truth={truth:14s} pred={str(pick):14s} conf={conf}  (~{toks} tok)")
 
+    if llm.pending:
+        print(MANUAL_HELP.format(n=len(llm.pending), d=a.manual_dir))
+        return
     with open(os.path.join(run_dir, "records.jsonl"), "w") as fh:
         for r in records:
             fh.write(json.dumps(r) + "\n")
     classes = SUITES[a.suite]["classes"]
     acc = np.mean([r["correct"] for r in records]) if records else float("nan")
     print("\n=== A1 summary ===")
-    print(f"suite={a.suite} provider={a.provider} model={llm.model} nets={len(records)} skipped={skipped}")
-    print(f"accuracy {acc:.3f}   (chance = {1 / len(classes):.3f})   LLM calls={llm.calls} cache hits={llm.cache_hits}")
+    print(f"suite={a.suite} provider={a.provider} model={llm.model} nets={len(records)} skipped={skipped}"
+          f"  control={a.shuffle}  options={'hidden' if a.hidden_options else 'shown'}")
+    k = int(sum(r["correct"] for r in records))
+    lo, hi = wilson(k, len(records))
+    print(f"accuracy {acc:.3f} ({k}/{len(records)}, 95% CI {lo:.2f}-{hi:.2f})   (chance = {1 / len(classes):.3f})   LLM calls={llm.calls} cache hits={llm.cache_hits}"
+          + (f"   notional API-equivalent cost ${llm.notional_cost:.2f}" if llm.notional_cost else ""))
     print("rows = truth, cols = prediction")
     cols = classes + ["PARSE_FAIL"]
     print(" " * 15 + "".join(f"{c:>14s}" for c in cols))

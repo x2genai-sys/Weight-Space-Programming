@@ -1,0 +1,29 @@
+{
+ "suite": "2d",
+ "provider": "openai",
+ "model": "gemini-flash-lite-latest",
+ "accuracy": 0.2,
+ "n": 40,
+ "confusion": {
+  "xor": {
+   "circle": 5,
+   "sine": 1,
+   "spiral": 4
+  },
+  "circle": {
+   "circle": 5,
+   "spiral": 3,
+   "xor": 2
+  },
+  "spiral": {
+   "circle": 6,
+   "spiral": 3,
+   "xor": 1
+  },
+  "sine": {
+   "spiral": 4,
+   "xor": 2,
+   "circle": 4
+  }
+ }
+}

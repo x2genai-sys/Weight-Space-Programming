@@ -1,0 +1,18 @@
+{
+ "provider": "openai",
+ "model": "qwen3-coder-30b-a3b-instruct-q4_k_m",
+ "rounds": 1,
+ "trials": 1,
+ "tasks": {
+  "circle2d": {
+   "mean_best_by_round": [
+    0.48362868488321487
+   ],
+   "per_trial_final": [
+    0.48362868488321487
+   ],
+   "random_baseline_mean": 0.5031034763921305,
+   "random_baseline_max": 0.5165468537555401
+  }
+ }
+}

@@ -1,0 +1,51 @@
+[1/40] circle_0.npz             truth=circle         pred=circle         conf=0.8  (~3081 tok)
+[2/40] circle_1.npz             truth=circle         pred=circle         conf=0.8  (~3081 tok)
+[3/40] circle_2.npz             truth=circle         pred=circle         conf=0.88  (~3094 tok)
+[4/40] circle_3.npz             truth=circle         pred=circle         conf=0.72  (~3103 tok)
+[5/40] circle_4.npz             truth=circle         pred=circle         conf=0.8  (~3084 tok)
+[6/40] circle_5.npz             truth=circle         pred=circle         conf=0.88  (~3066 tok)
+[7/40] circle_6.npz             truth=circle         pred=circle         conf=0.86  (~3091 tok)
+[8/40] circle_7.npz             truth=circle         pred=circle         conf=0.6  (~3094 tok)
+[9/40] circle_8.npz             truth=circle         pred=circle         conf=0.6  (~3097 tok)
+[10/40] circle_9.npz             truth=circle         pred=circle         conf=0.85  (~3093 tok)
+[11/40] sine_0.npz               truth=sine           pred=sine           conf=0.6  (~3082 tok)
+[12/40] sine_1.npz               truth=sine           pred=sine           conf=0.5  (~3094 tok)
+[13/40] sine_2.npz               truth=sine           pred=sine           conf=0.55  (~3094 tok)
+[14/40] sine_3.npz               truth=sine           pred=sine           conf=0.5  (~3102 tok)
+[15/40] sine_4.npz               truth=sine           pred=sine           conf=0.35  (~3080 tok)
+[16/40] sine_5.npz               truth=sine           pred=sine           conf=0.5  (~3095 tok)
+[17/40] sine_6.npz               truth=sine           pred=sine           conf=0.6  (~3104 tok)
+[18/40] sine_7.npz               truth=sine           pred=spiral         conf=0.4  (~3093 tok)
+[19/40] sine_8.npz               truth=sine           pred=circle         conf=0.5  (~3090 tok)
+[20/40] sine_9.npz               truth=sine           pred=sine           conf=0.5  (~3090 tok)
+[21/40] spiral_0.npz             truth=spiral         pred=circle         conf=0.4  (~3113 tok)
+[22/40] spiral_1.npz             truth=spiral         pred=sine           conf=0.5  (~3093 tok)
+[23/40] spiral_2.npz             truth=spiral         pred=spiral         conf=0.4  (~3118 tok)
+[24/40] spiral_3.npz             truth=spiral         pred=circle         conf=0.45  (~3110 tok)
+[25/40] spiral_4.npz             truth=spiral         pred=sine           conf=0.4  (~3101 tok)
+[26/40] spiral_5.npz             truth=spiral         pred=sine           conf=0.4  (~3107 tok)
+[27/40] spiral_6.npz             truth=spiral         pred=spiral         conf=0.4  (~3101 tok)
+[28/40] spiral_7.npz             truth=spiral         pred=spiral         conf=0.4  (~3097 tok)
+[29/40] spiral_8.npz             truth=spiral         pred=spiral         conf=0.35  (~3095 tok)
+[30/40] spiral_9.npz             truth=spiral         pred=spiral         conf=0.5  (~3081 tok)
+[31/40] xor_0.npz                truth=xor            pred=xor            conf=0.4  (~3110 tok)
+[32/40] xor_1.npz                truth=xor            pred=xor            conf=0.72  (~3099 tok)
+[33/40] xor_2.npz                truth=xor            pred=xor            conf=0.72  (~3108 tok)
+[34/40] xor_3.npz                truth=xor            pred=xor            conf=0.6  (~3094 tok)
+[35/40] xor_4.npz                truth=xor            pred=xor            conf=0.55  (~3100 tok)
+[36/40] xor_5.npz                truth=xor            pred=xor            conf=0.6  (~3112 tok)
+[37/40] xor_6.npz                truth=xor            pred=xor            conf=0.6  (~3120 tok)
+[38/40] xor_7.npz                truth=xor            pred=spiral         conf=0.5  (~3103 tok)
+[39/40] xor_8.npz                truth=xor            pred=xor            conf=0.6  (~3098 tok)
+[40/40] xor_9.npz                truth=xor            pred=sine           conf=0.4  (~3111 tok)
+
+=== A1 summary ===
+suite=2d provider=claude-cli model=sonnet nets=40 skipped=0  control=none  options=shown
+accuracy 0.775 (31/40, 95% CI 0.62-0.88)   (chance = 0.250)   LLM calls=15 cache hits=25   notional API-equivalent cost $0.44
+rows = truth, cols = prediction
+                          xor        circle        spiral          sine    PARSE_FAIL
+xor                         8             0             1             1             0
+circle                      0            10             0             0             0
+spiral                      0             2             5             3             0
+sine                        0             1             1             8             0
+logs: results/a1_claude/2d_claude-cli_sonnet_1795170235

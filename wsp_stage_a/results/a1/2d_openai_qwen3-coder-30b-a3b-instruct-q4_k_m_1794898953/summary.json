@@ -1,0 +1,26 @@
+{
+ "suite": "2d",
+ "provider": "openai",
+ "model": "qwen3-coder-30b-a3b-instruct-q4_k_m",
+ "accuracy": 0.25,
+ "n": 20,
+ "confusion": {
+  "xor": {
+   "spiral": 1,
+   "circle": 4
+  },
+  "circle": {
+   "spiral": 2,
+   "circle": 3
+  },
+  "spiral": {
+   "spiral": 2,
+   "circle": 2,
+   "sine": 1
+  },
+  "sine": {
+   "spiral": 2,
+   "circle": 3
+  }
+ }
+}

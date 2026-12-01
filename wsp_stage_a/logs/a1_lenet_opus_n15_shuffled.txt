@@ -1,0 +1,25 @@
+[1/15] fashion-mnist_0.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.4  (~14595 tok)
+[2/15] fashion-mnist_1.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.4  (~14568 tok)
+[3/15] fashion-mnist_2.npz      truth=fashion-mnist  pred=mnist          conf=0.4  (~14523 tok)
+[4/15] fashion-mnist_3.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.4  (~14530 tok)
+[5/15] fashion-mnist_4.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.45  (~14547 tok)
+[6/15] kmnist_0.npz             truth=kmnist         pred=mnist          conf=0.4  (~14565 tok)
+[7/15] kmnist_1.npz             truth=kmnist         pred=fashion-mnist  conf=0.5  (~14554 tok)
+[8/15] kmnist_2.npz             truth=kmnist         pred=mnist          conf=0.42  (~14575 tok)
+[9/15] kmnist_3.npz             truth=kmnist         pred=fashion-mnist  conf=0.4  (~14548 tok)
+[10/15] kmnist_4.npz             truth=kmnist         pred=mnist          conf=0.4  (~14556 tok)
+[11/15] mnist_0.npz              truth=mnist          pred=fashion-mnist  conf=0.4  (~14587 tok)
+[12/15] mnist_1.npz              truth=mnist          pred=mnist          conf=0.4  (~14565 tok)
+[13/15] mnist_2.npz              truth=mnist          pred=mnist          conf=0.4  (~14594 tok)
+[14/15] mnist_3.npz              truth=mnist          pred=fashion-mnist  conf=0.42  (~14559 tok)
+[15/15] mnist_4.npz              truth=mnist          pred=fashion-mnist  conf=0.4  (~14565 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=15 skipped=0  control=tensor  options=shown
+accuracy 0.400 (6/15, 95% CI 0.20-0.64)   (chance = 0.333)   LLM calls=15 cache hits=0   notional API-equivalent cost $1.97
+rows = truth, cols = prediction
+                        mnist fashion-mnist        kmnist    PARSE_FAIL
+mnist                       2             3             0             0
+fashion-mnist               1             4             0             0
+kmnist                      3             2             0             0
+logs: results/a1_claude/lenet_SHUFFLED_claude-cli_opus_1796122961

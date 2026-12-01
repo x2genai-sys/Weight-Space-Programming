@@ -1,0 +1,13 @@
+[1/3] fashion-mnist_0.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.8  (~14595 tok)
+[2/3] kmnist_0.npz             truth=kmnist         pred=fashion-mnist  conf=0.45  (~14565 tok)
+[3/3] mnist_0.npz              truth=mnist          pred=fashion-mnist  conf=0.45  (~14587 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=3 skipped=0  control=none  options=shown
+accuracy 0.333 (1/3, 95% CI 0.06-0.79)   (chance = 0.333)   LLM calls=3 cache hits=0   notional API-equivalent cost $0.42
+rows = truth, cols = prediction
+                        mnist fashion-mnist        kmnist    PARSE_FAIL
+mnist                       0             1             0             0
+fashion-mnist               0             1             0             0
+kmnist                      0             1             0             0
+logs: results/a1_claude/lenet_claude-cli_opus_1796122647

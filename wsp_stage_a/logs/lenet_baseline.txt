@@ -1,0 +1,1 @@
+leave-one-out nearest-centroid accuracy: 9/15 = 0.60  (chance 0.33)

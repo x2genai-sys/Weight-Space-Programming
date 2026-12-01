@@ -131,40 +131,44 @@ Per class (xor / circle / spiral / sine, of 10):
   without, i.e. sine was only found by elimination. If "two moons" is counted as a sine-class near-miss, hidden accuracy would be
   roughly 75% / 77%, but we report the strict numbers.
 
-### A1 read, LeNet suite (chance 33%, sonnet only, 3 nets per dataset, n=9)
+### A1 read, LeNet suite (chance 33%, n=15: 5 nets per dataset)
 
-| Run | Accuracy | Predictions (mnist / fashion / kmnist) |
-|---|---:|---|
-| sonnet normal | 33.3% (3/9, CI 0.12-0.65) | 2 / 7 / 0 |
-| sonnet shuffled | 33.3% (3/9, CI 0.12-0.65) | 3 / 6 / 0 |
+| Run | Accuracy (95% CI) | Predicted mnist / fashion / kmnist | Cost |
+|---|---:|---|---:|
+| sonnet normal | 26.7% (4/15, 0.11-0.52) | 3 / 12 / 0 | $0.64 |
+| sonnet shuffled | 40.0% (6/15, 0.20-0.64) | 4 / 9 / 2 | $0.76 |
+| sonnet normal, `--digits 2` | 20.0% (3/15, 0.07-0.45) | 5 / 10 / 0 | cached |
+| opus normal | 46.7% (7/15, 0.25-0.70) | 8 / 7 / 0 | $1.97 |
+| opus shuffled | 40.0% (6/15, 0.20-0.64) | 6 / 9 / 0 | $1.97 |
+| no-LLM baseline (8 weight statistics, leave-one-out) | 60.0% (9/15) | n/a | free |
 
-Result: **indistinguishable from chance, and unchanged by shuffling**, so there is no evidence that sonnet reads dataset identity
-from these weights. Opus was not run on LeNet. Cost was about $0.58 per run.
+Per class (mnist / fashion / kmnist, of 5): sonnet 1 / 3 / 0, opus 4 / 3 / 0.
 
-**Why LeNet did not work (analysis).** The numbers are from `logs/a1_lenet_sonnet*.txt`, the replies in
-`results/a1_claude/lenet_claude-cli_sonnet_1796112311/records.jsonl`, and the trained nets.
-1. *The model guessed from a stereotype and the stereotype is wrong for these nets.* Seven of nine answers were fashion-mnist and
-   kmnist was never predicted. In every reply the reasoning is "smooth, blob-like, mostly-positive filters mean large filled
-   garments; thin mixed-sign stroke filters mean digits". But the tiny net (4 conv1 filters, 3 epochs) learns smooth filters on
-   all three datasets. All 3 kmnist nets were called fashion-mnist, because kmnist's conv1 filters are the most positive and
-   blob-like (kernel sums up to +6; mean |w| 0.27-0.30, versus 0.20-0.21 for fashion and 0.24-0.27 for mnist). The cue the
-   model used points the wrong way, and the cue that does vary (weight magnitude, lowest for fashion) was never quantified.
-2. *The 2D tasks have a geometric answer; these do not.* In the 2D nets the weights encode a decision boundary whose shape
-   (radial, periodic, spiral) can be inferred and matched to a name. Here the answer would require simulating 5x5 convolutions on
-   unseen 28x28 images and recognising stroke statistics, which the model cannot do in text without running code. It can only
-   pattern-match filter shapes, and that is a weak signal. The datasets also share the 10-class output, so the fc layer carries no
-   label information.
-3. *Small, under-trained targets.* About 2.2k weights and 3 epochs give 97.5% (mnist) but only about 80-83% (fashion, kmnist).
-   Several filters are near-generic, and the model itself said "evidence is weak" in nearly every reply.
-4. *Long, undifferentiated context.* ~14.5k tokens of 3-decimal numbers, mostly conv2 (1,600 weights) and fc (1,280), where
-   the model found nothing concrete. Its cited evidence is almost all from the 100 conv1 weights.
-5. *Miscalibrated confidence.* Reported confidence was 0.4-0.62 on all answers, wrong ones included (the highest, 0.62, was a
-   wrong kmnist call), so confidence does not separate hits from misses.
-6. *The shuffle control tells the same story.* Shuffled score equals normal score (3/9 each), which is what you would expect
-   if the 3/9 came from a prior toward "fashion-mnist" and not from the weights. By contrast the 2D suite showed a 35-50 point drop.
+Result: **the LLM does not read dataset identity from these weights.** Every CI contains chance (33%), shuffled weights score
+as well as or better than real weights for both models (sonnet 40% vs 27%, opus 40% vs 47%), and **kmnist was never identified
+by either model in any normal run (0/10)**. Opus is the best at 47%, but its 7 points over the shuffled control are 1 net.
+The first 9-net result (3/9) was not a fluke of small n. Shortening the prompt (`--digits 2`, ~12.7k vs ~14.6k tokens, only 13% fewer) did not help.
+Opus was also more confident on its one clearly right answer (fashion_0, 0.8), but otherwise stayed at 0.4-0.6 whether right or wrong.
 
-Caveats: n=9 gives a CI of 0.12-0.65, so this does not prove the model can never do it, only that nothing detectable shows up
-here. These reasons (especially 1 and 2) are read from the model's replies and the weight statistics, not tested by ablation.
+**Why LeNet did not work (analysis).** Evidence: `logs/a1_lenet_*.txt`, the replies in `results/a1_claude/lenet_*/records.jsonl`,
+the trained nets, and the no-LLM baseline. Points 1 and 2 are read from the replies and weight statistics, not tested by ablation.
+1. *The model guesses from a stereotype that is wrong for these nets.* Sonnet answered fashion-mnist for 12 of 15 nets; opus split
+   mnist/fashion. The reasoning in each reply is "smooth, blob-like, mostly-positive filters mean filled garments; thin mixed-sign
+   filters mean strokes". These tiny nets (4 conv1 filters, 3 epochs) learn smooth filters on all three datasets, and the kmnist
+   nets have the most positive, blob-like conv1 filters (mean |w| 0.27-0.30, vs 0.20-0.21 for fashion). So the cue points the
+   wrong way for kmnist. The cue that does vary (weight magnitude) is never quantified by the model.
+2. *No semantic anchor on the input.* The 2D tasks have a geometric answer in weight space. In the published work, reading
+   succeeds when the input layer has meaning the model can map: a labelled 10x10 game grid (Goworek et al.: 12/12 game names,
+   collapsing to chance under shuffling; "reading weights is mostly reading the input layer"). Our conv1 sees unlabelled pixels, and
+   the answer would require simulating convolutions on images. Even there the same authors found layout recovered but mechanics missed.
+3. *Famous-dataset priors dominate when structure is weak.* Ahmed (arXiv 2611.08070) saw the same failure mode with Opus 5.5 on
+   larger CNNs: KMNIST named "MNIST" at 80-85%, CIFAR-10 named even after relabelling the outputs, confident (70-85%) wrong answers on
+   SAT-6, and no notice that shuffled weights were scrambled. Our result (never says kmnist, high confidence on wrong answers) matches.
+4. *Under-trained, tiny targets.* About 2.2k weights, 3 epochs: 97.5% test accuracy on mnist but 79-84% on fashion and kmnist
+   (`nets/lenet/*.npz` metadata), so features are generic.
+5. *Long context of mostly uninformative numbers.* conv2 (1,600) and fc (1,280) weights supply no concrete evidence; replies cite conv1.
+6. *The weights do contain signal.* A leave-one-out nearest-centroid on 8 simple statistics (conv1/conv2/fc mean |w|, conv1
+   kernel-sum spread, biases) gets 9/15 = 60%. The LLM did not use it, and 15 nets is too few to say how robust the 60% is.
 
 ### A2 write (Claude, 3 trials per task, score in [0,1]; random nets: xor 0.46, circle 0.50, cartpole 0.08)
 
@@ -172,36 +176,50 @@ here. These reasons (especially 1 and 2) are read from the model's replies and t
 |---|---:|---:|---:|---:|---:|
 | sonnet | 1 (zero-shot) | 1.00 | 0.99 | 1.00 | $0.19 |
 | opus | 1 (zero-shot) | 1.00 | 0.99 | 1.00 | $0.40 |
-| sonnet | 4 (feedback, by round) | 1.00 / 1.00 / 1.00 / 1.00 | 0.99 / 1.00 / 1.00 / 1.00 | 1.00 x4 | $0.68 |
+| sonnet | 4 (feedback, by round) | 1.00 x4 | 0.99 / 1.00 / 1.00 / 1.00 | 1.00 x4 | $0.68 |
+| opus | 4 (feedback, by round) | 1.00 x4 | 0.99 / 0.99 / 1.00 / 1.00 | 1.00 x4 | $1.63 |
 
-* Both models hand-write working weights zero-shot on all three tasks, far above the random baselines. Feedback adds only 0.01 on
-  circle. This is a ceiling effect: **these three tasks are too easy to separate the models or show a benefit from feedback**,
-  and cartpole in particular is a plumbing check (a 2-unit linear policy scores 500). Harder tasks are needed (Stage B).
+* Both models hand-write working weights zero-shot on all three tasks. Feedback adds at most 0.01. This is a ceiling effect:
+  **these three tasks cannot separate the models or show a benefit from feedback.** Harder tasks are needed (Stage B).
 * The mock oracle (`results/a2_mock`) reproduces XOR 1.00 and CartPole 1.00, so the scorer is wired correctly.
-* Opus `--rounds 4` was not run (no point until the tasks are harder).
 
 ### Caveats on the results so far
-* The sonnet shuffle control on 2D is not clean (see above); report the drop, not the raw number. The opus control is clean.
-* Only one sample per net (cache makes reruns identical, and the CLI has no temperature control), so no variance estimate.
-  Several runs in `results/a1_claude` are repeats of the same cached command and give identical numbers.
-* The paper's nets, prompts and answers are public, so contamination cannot be ruled out; our nets are freshly trained, which helps.
-* Notional cost: opus 2D hidden $6.96, opus 2D shuffled $5.52, LeNet sonnet about $0.58 per run.
+* The sonnet shuffle control on 2D is not clean; report the drop, not the raw number. The opus control is clean.
+* Only one sample per net (cache makes reruns identical; no temperature control through the CLI), so no variance estimate.
+  The A1 repeat runs (old step 13) were dropped as not worth the time. The LeNet results are n=15, so CIs are wide.
+* The paper's nets, prompts and answers are public, so contamination cannot be ruled out; our nets are freshly trained.
+* Notional cost: opus 2D hidden $6.96, opus 2D shuffled $5.52, opus LeNet $1.97 per 15-net run.
 
 ### Not done yet
-1. **A1 repeats** with fresh cache dirs for a variance estimate.
-2. **LeNet**: only sonnet, 9 of 15 nets, 3 samples per class. Needed to confirm the null: all 15 nets, opus, and `--digits 2`.
-3. **A2 on harder tasks** (ceiling reached), then opus with feedback rounds.
-4. **Neuron-permutation control** for A1 (not implemented yet).
+1. **LeNet fixes** (the active workstream; commands in `commands.md` steps 15-19, none run yet): better-trained nets,
+   a compact conv view, and binary tasks. Details below.
+2. **A2 on harder tasks** (ceiling reached).
+3. **Neuron-permutation control** for A1 (not implemented).
 
-### Next steps, in order
-1. Decide whether LeNet is worth more budget. Cheap test of the "stereotype" explanation: run all 15 nets with opus and look at
-   whether kmnist is ever predicted. A no-LLM baseline (leave-one-out nearest centroid on 8 weight statistics, `commands.md` step 8) already scores 9/15 = 60% (chance 33%), so some signal exists in simple statistics that sonnet did not use.
-2. Make A2 discriminating: a harder write task (e.g. spiral or MountainCar, Stage B), where zero-shot is not at 1.00.
-3. Add repeat samples for A1 using fresh `--cache-dir`s (e.g. `.wsp_cache_rep2`) and consider more nets per class (the spiral
-   result rests on 10 nets).
-4. Add the function-preserving neuron-permutation control (shuffle hidden units within a layer, with matching next-layer
-   columns) versus the value shuffle that destroys the function.
-5. Write up: the tables above with raw `records.jsonl` kept, and the caveats stated plainly.
-6. Housekeeping: `.wsp_cache*/`, `__pycache__`, `*:Zone.Identifier`, `data/` and scratch scripts (`debug_run.py`, `test.py`)
-   are untracked; add them to `.gitignore` before committing, and keep `results/` and `logs/` since they are the evidence.
-7. Later: Stage B (MountainCar fix), and re-adding Gemini/Qwen once Claude results are complete.
+### Next steps for LeNet, in order (drawn from the literature)
+1. **Train better nets** (10 epochs, separate dir `nets_lenet_e10`), re-run the no-LLM baseline on them. If the baseline is well
+   above 60%, the signal grows with training and the LLM may follow. Commands: step 15.
+2. **Control the shape prior and famous-label prior.** Run the LLM with `--hidden-options` (free text) and with the
+   shuffled control side by side on the new nets. Step 16.
+3. **Make the task easier before making it bigger**: binary tasks (mnist vs fashion, the most different pair; mnist vs kmnist,
+   the hardest pair) with chance 50%, so one confusion cannot hide the rest. New flag `--classes` (step 17).
+4. **Put the answer where the model can read it**, as the replication work suggests: new flag `--view scaled` prints conv
+   kernels as integers -9..9 so sign patterns are visible (step 16). Still open: grouping fc weights per class, and an opus effort
+   setting (needs code, see `commands.md`).
+5. **Add a label-permutation / architecture-prior control** (Ahmed): train some nets whose class order is permuted, to check the
+   model is not answering from output-layer shape and famous-dataset priors.
+6. Write up the 2D and LeNet tables with the raw `records.jsonl` kept and the caveats stated plainly.
+7. Housekeeping: `.wsp_cache*/`, `__pycache__`, `*:Zone.Identifier`, `data/` and scratch scripts (`debug_run.py`, `test.py`) are
+   untracked; add them to `.gitignore` before committing, and keep `results/` and `logs/`.
+8. Later: Stage B (MountainCar fix), and re-adding Gemini/Qwen once Claude results are complete.
+
+### References used for the LeNet fixes
+* Goworek et al., "Replicating and Extending Weight-Space Programming" ([arXiv 2611.21449](https://arxiv.org/abs/2611.21449)):
+  game naming 12/12 from input-layer structure, chance under shuffling, layout recovered but mechanics missed.
+* Ahmed, "Can an LLM Actually Reason and Program about Neural Network's Weights?" ([arXiv 2611.08070](https://arxiv.org/abs/2611.08070)):
+  CNN dataset naming from text weights, famous-dataset prior, label-order and shuffle controls.
+* Takehi et al., "Sparks of Weight-Space Programming" (the original post, Nov 2026).
+* Model-zoo work (Unterthiner et al., Small CNN Zoo; Schürholt et al., Hyper-Representations) shows that statistics of CNN weights
+  predict properties of the training run, consistent with our 60% no-LLM baseline.
+These summaries come from a delegated fetch of the HTML versions and web-search snippets; the papers are v1 preprints and I did not
+verify every number against the PDFs.

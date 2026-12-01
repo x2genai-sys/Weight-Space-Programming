@@ -19,7 +19,7 @@ import numpy as np
 from .llm import MANUAL_HELP, PendingManual, add_llm_args, make_llm
 from .make_nets import load_net
 from .mock import mock_read
-from .serialize import approx_tokens, n_params, state_to_text
+from .serialize import approx_tokens, n_params, state_to_text, tensor_to_text
 
 SUITES = {
     "2d": {
@@ -87,15 +87,33 @@ def arch_text(suite: str, meta: dict) -> str:
     )
 
 
-def build_prompt(suite: str, state, meta: dict, shown: bool, rng, digits: int):
+def scaled_text(state, digits: int) -> str:
+    """Compact view: conv kernels as integers in -9..9 (value / per-tensor max |w| * 9), so sign patterns and shapes are easy
+    to see (prompt only ~12% shorter, the fc weights dominate). Biases and fc weights keep exact decimals."""
+    out = []
+    for k, v in state.items():
+        v = np.asarray(v)
+        if v.ndim == 4:
+            m = float(np.abs(v).max()) or 1.0
+            out.append(f"{k} shape {tuple(v.shape)}: integers = round(9 * w / {m:.3f}); positive = excitatory, negative = inhibitory")
+            for o in range(v.shape[0]):
+                for i in range(v.shape[1]):
+                    out.append(f"{k}[out={o}, in={i}]")
+                    out += ["  " + " ".join(f"{int(round(9 * x / m)):3d}" for x in row) for row in v[o, i]]
+        else:
+            out.append(tensor_to_text(k, v, digits))
+    return "\n".join(out)
+
+
+def build_prompt(suite: str, state, meta: dict, shown: bool, rng, digits: int, classes=None, view: str = "full"):
     cfg = SUITES[suite]
-    order = list(cfg["classes"])
+    order = list(classes or cfg["classes"])
     rng.shuffle(order)
     parts = [
         "Below are the raw parameters of a small trained neural network, printed as text. "
         "You cannot run it and have no tools; work out what it does by reading the numbers.",
         "ARCHITECTURE:\n" + arch_text(suite, meta),
-        "PARAMETERS:\n" + state_to_text(state, digits),
+        "PARAMETERS:\n" + (scaled_text(state, digits) if view == "scaled" else state_to_text(state, digits)),
         "QUESTION: " + cfg["question"],
     ]
     if shown:
@@ -140,6 +158,10 @@ def main():
     ap.add_argument("--digits", type=int, default=3, help="decimals printed per weight")
     ap.add_argument("--shuffle", choices=["none", "tensor"], default="none",
                     help="control: randomly permute each tensor's entries before showing it (accuracy should drop to chance)")
+    ap.add_argument("--classes", nargs="+", default=None,
+                    help="restrict to these classes (e.g. --classes mnist fashion-mnist = binary task, chance 50%%)")
+    ap.add_argument("--view", choices=["full", "scaled"], default="full",
+                    help="scaled = conv kernels as integers -9..9 (shorter, easier to read patterns)")
     ap.add_argument("--max-prompt-tokens", type=int, default=90_000)
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--out", default="results/a1")
@@ -152,6 +174,11 @@ def main():
     per_class = defaultdict(list)
     for f in files:
         per_class[load_net(f)[1]["label"]].append(f)
+    if a.classes:
+        bad = [c for c in a.classes if c not in SUITES[a.suite]["classes"]]
+        if bad:
+            raise SystemExit(f"unknown classes {bad}; choose from {SUITES[a.suite]['classes']}")
+        per_class = {k: v for k, v in per_class.items() if k in a.classes}
     if a.limit:
         per_class = {k: v[: a.limit] for k, v in per_class.items()}
     jobs = [f for v in per_class.values() for f in v]
@@ -164,7 +191,7 @@ def main():
         state, meta = load_net(f)
         if a.shuffle == "tensor":
             state = shuffle_state(state, np.random.default_rng(12345 + n))
-        prompt = build_prompt(a.suite, state, meta, not a.hidden_options, rng, a.digits)
+        prompt = build_prompt(a.suite, state, meta, not a.hidden_options, rng, a.digits, a.classes, a.view)
         toks = approx_tokens(prompt)
         if toks > a.max_prompt_tokens:
             print(f"skip {os.path.basename(f)}: ~{toks} tokens > --max-prompt-tokens")
@@ -176,6 +203,8 @@ def main():
         except PendingManual:
             continue
         pick, conf = parse_answer(a.suite, text)
+        if a.classes and pick not in a.classes:
+            pick = None
         truth = meta["label"]
         conf_mat[truth][pick or "PARSE_FAIL"] += 1
         records.append(dict(file=os.path.basename(f), truth=truth, pred=pick, conf=conf, correct=pick == truth,
@@ -189,7 +218,7 @@ def main():
     with open(os.path.join(run_dir, "records.jsonl"), "w") as fh:
         for r in records:
             fh.write(json.dumps(r) + "\n")
-    classes = SUITES[a.suite]["classes"]
+    classes = a.classes or SUITES[a.suite]["classes"]
     acc = np.mean([r["correct"] for r in records]) if records else float("nan")
     print("\n=== A1 summary ===")
     print(f"suite={a.suite} provider={a.provider} model={llm.model} nets={len(records)} skipped={skipped}"

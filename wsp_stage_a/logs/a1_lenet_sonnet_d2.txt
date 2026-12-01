@@ -1,0 +1,25 @@
+[1/15] fashion-mnist_0.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.5  (~12730 tok)
+[2/15] fashion-mnist_1.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.5  (~12706 tok)
+[3/15] fashion-mnist_2.npz      truth=fashion-mnist  pred=mnist          conf=0.4  (~12666 tok)
+[4/15] fashion-mnist_3.npz      truth=fashion-mnist  pred=mnist          conf=0.4  (~12670 tok)
+[5/15] fashion-mnist_4.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.45  (~12690 tok)
+[6/15] kmnist_0.npz             truth=kmnist         pred=fashion-mnist  conf=0.55  (~12699 tok)
+[7/15] kmnist_1.npz             truth=kmnist         pred=fashion-mnist  conf=0.55  (~12693 tok)
+[8/15] kmnist_2.npz             truth=kmnist         pred=fashion-mnist  conf=0.5  (~12710 tok)
+[9/15] kmnist_3.npz             truth=kmnist         pred=mnist          conf=0.4  (~12684 tok)
+[10/15] kmnist_4.npz             truth=kmnist         pred=fashion-mnist  conf=0.4  (~12694 tok)
+[11/15] mnist_0.npz              truth=mnist          pred=fashion-mnist  conf=0.4  (~12717 tok)
+[12/15] mnist_1.npz              truth=mnist          pred=fashion-mnist  conf=0.42  (~12703 tok)
+[13/15] mnist_2.npz              truth=mnist          pred=fashion-mnist  conf=0.4  (~12736 tok)
+[14/15] mnist_3.npz              truth=mnist          pred=fashion-mnist  conf=0.45  (~12700 tok)
+[15/15] mnist_4.npz              truth=mnist          pred=fashion-mnist  conf=0.5  (~12702 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=sonnet nets=15 skipped=0  control=none  options=shown
+accuracy 0.200 (3/15, 95% CI 0.07-0.45)   (chance = 0.333)   LLM calls=0 cache hits=15
+rows = truth, cols = prediction
+                        mnist fashion-mnist        kmnist    PARSE_FAIL
+mnist                       0             5             0             0
+fashion-mnist               2             3             0             0
+kmnist                      1             4             0             0
+logs: results/a1_claude/lenet_claude-cli_sonnet_1796123297

@@ -200,10 +200,10 @@ signal exists and the model is not using it. Leave-one-out nearest centroid on 8
 conv1 kernel-sum spread, and the conv1 bias mean).
 
 ```bash
-python - <<'PY' 2>&1 | tee logs/lenet_baseline.txt
-import glob, numpy as np
+python - nets <<'PY' 2>&1 | tee logs/lenet_baseline.txt
+import glob, sys, numpy as np
 X, y = [], []
-for f in sorted(glob.glob("nets/lenet/*.npz")):
+for f in sorted(glob.glob(sys.argv[1] + "/lenet/*.npz")):
     z = np.load(f, allow_pickle=True)
     c1 = z["conv1.weight"]; s = c1.reshape(4, -1).sum(1)
     X.append([np.abs(c1).mean(), np.abs(z["conv2.weight"]).mean(), np.abs(z["fc.weight"]).mean(),
@@ -257,16 +257,9 @@ Expect about 1.00 everywhere, since the tasks are at the ceiling. It is cheap, s
 python -m wsp.run_a2 --provider claude-cli --model opus --rounds 4 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_opus_r4.txt
 ```
 
-## Step 13: A1 repeats for a variance estimate (2D, fresh cache dirs)
+## Step 13: A1 repeats (SKIPPED by decision, not worth the cost)
 
-Costs the same as the original runs (opus about $5 per run). Do sonnet first.
-
-```bash
-python -m wsp.run_a1 --suite 2d --provider claude-cli --model sonnet --nets nets --cache-dir .wsp_cache_rep2 --out results/a1_claude_rep2 2>&1 | tee logs/a1_sonnet_rep2.txt
-python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus   --nets nets --cache-dir .wsp_cache_rep2 --out results/a1_claude_rep2 2>&1 | tee logs/a1_opus_rep2.txt
-python -m wsp.run_a1 --suite 2d --provider claude-cli --model sonnet --nets nets --hidden-options --cache-dir .wsp_cache_rep2 --out results/a1_claude_rep2 2>&1 | tee logs/a1_sonnet_hidden_rep2.txt
-python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus   --nets nets --hidden-options --cache-dir .wsp_cache_rep2 --out results/a1_claude_rep2 2>&1 | tee logs/a1_opus_hidden_rep2.txt
-```
+The repeat commands were removed. Results so far are single-sample per net.
 
 ## Step 14: Collect the new numbers
 
@@ -276,8 +269,89 @@ cat logs/lenet_baseline.txt
 grep -h -A4 "A2 summary" logs/a2_opus_r4.txt
 ```
 
+## Step 15: LeNet fix 1, better-trained nets (10 epochs instead of 3)
+
+The current nets reach only 79-84% on fashion / kmnist, so their filters are generic. Train a second set in its own directory
+(does not touch `nets/`; needs torch, uses the downloaded `data/`; `make_nets` caps LeNets at 5 per dataset). Then check, for free,
+whether the no-LLM statistics baseline gets better (it was 60% on the 3-epoch nets):
+
+```bash
+python -m wsp.make_nets --suite lenet --n 5 --lenet-epochs 10 --out nets_lenet_e10 2>&1 | tee logs/make_lenet_e10.txt
+python - nets_lenet_e10 <<'PY' 2>&1 | tee logs/lenet_baseline_e10.txt
+import glob, sys, numpy as np
+X, y = [], []
+for f in sorted(glob.glob(sys.argv[1] + "/lenet/*.npz")):
+    z = np.load(f, allow_pickle=True)
+    c1 = z["conv1.weight"]; s = c1.reshape(4, -1).sum(1)
+    X.append([np.abs(c1).mean(), np.abs(z["conv2.weight"]).mean(), np.abs(z["fc.weight"]).mean(),
+              s.mean(), np.abs(s).mean(), s.std(), z["conv1.bias"].mean(), z["conv2.bias"].mean()])
+    y.append(f.split("/")[-1].rsplit("_", 1)[0])
+X, y = np.array(X), np.array(y)
+X = (X - X.mean(0)) / X.std(0)
+ok = sum(min({c: X[(np.arange(len(y)) != i) & (y == c)].mean(0) for c in set(y)}.items(),
+             key=lambda kv: np.linalg.norm(X[i] - kv[1]))[0] == y[i] for i in range(len(y)))
+print(f"leave-one-out nearest-centroid accuracy: {ok}/{len(y)} = {ok/len(y):.2f}  (chance 0.33)")
+PY
+```
+
+Decision rule: if the baseline rises well above 60%, the signal grows with training and steps 16-18 are worth running. If it
+stays near 60%, the datasets are simply hard to tell apart from a 4-filter net, and the LLM result is not a model failure.
+
+## Step 16: LeNet fix 2, compact view of the conv kernels (new flag `--view scaled`)
+
+Prints the conv kernels as integers -9..9 (per-tensor scaling, stated in the prompt) so sign and shape patterns are visible at a
+glance; the fc weights stay exact. The prompt is only about 12% shorter, so this tests readability, not length. Test one net per
+class first, then all 15 nets. Compare against the 3-decimal result on the same nets (sonnet 27%, opus 47%).
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets nets_lenet_e10 --view scaled --limit 1 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_sonnet_scaled_test.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets nets_lenet_e10 --view scaled --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_sonnet_scaled.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets nets_lenet_e10 --view scaled --shuffle tensor --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_sonnet_scaled_shuffled.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus   --nets nets_lenet_e10 --view scaled --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_scaled.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus   --nets nets_lenet_e10 --view scaled --shuffle tensor --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_scaled_shuffled.txt
+```
+
+To separate the two fixes, also run the plain 3-decimal prompt on the new nets (this isolates the effect of training):
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_full.txt
+```
+
+## Step 17: LeNet fix 3, binary tasks (new flag `--classes`, chance 50%)
+
+Three classes with one never predicted hides what the model can do. Two-way tasks show it directly: mnist vs fashion-mnist
+should be the easiest pair (digits vs clothing), mnist vs kmnist the hardest (both strokes). Use the 10-epoch nets and the
+compact view; swap in `--nets nets` to repeat on the original nets.
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --classes mnist fashion-mnist --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_bin_mnist_fashion.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --classes mnist fashion-mnist --shuffle tensor --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_bin_mnist_fashion_shuffled.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --classes mnist kmnist --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_bin_mnist_kmnist.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --classes mnist kmnist --shuffle tensor --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_bin_mnist_kmnist_shuffled.txt
+```
+
+With 10 nets per binary run the 95% CI is about +/-0.3, so only a result of 80% or more (above 50% and above its shuffled
+control) counts as evidence.
+
+## Step 18: Check what the model is actually using (no new calls)
+
+```bash
+grep -h -E "^suite=|^accuracy|control=" logs/a1_lenet_e10_*.txt
+# which classes does each run ever predict? (kmnist was never predicted before)
+for d in results/a1_claude/lenet_*; do echo "$d: $(python -c "import json,collections,sys; print(dict(collections.Counter(json.loads(l)['pred'] for l in open('$d/records.jsonl'))))" 2>/dev/null)"; done
+```
+
+## Step 19: Collect the numbers
+
+```bash
+cat logs/lenet_baseline.txt logs/lenet_baseline_e10.txt
+grep -h -E "^suite=|^accuracy|control=" logs/a1_lenet_*.txt
+```
+
 ## Still needs code changes (no command yet)
 
+* **Label-permutation control** (Ahmed, arXiv 2611.08070): train nets whose output classes are in a shuffled order, to check the
+  model answers from weights and not from the famous-dataset prior. Needs a `--label-perm` option in `wsp/make_lenet.py`.
+* **Opus effort setting**: try `--claude-args` with whatever effort flag your CLI version offers (`claude --help`); not wired in.
 * **Harder A2 tasks** (e.g. spiral classifier, MountainCar for Stage B): add entries to `TASKS` in `wsp/write_tasks.py`.
-  Zero-shot is already at the ceiling on xor2d / circle2d / cartpole.
-* **Neuron-permutation control for A1**: `--shuffle` only accepts `none` and `tensor`. Needs a new option in `wsp/run_a1.py`.
+* **Neuron-permutation control for A1**: `--shuffle` only accepts `none` and `tensor`.

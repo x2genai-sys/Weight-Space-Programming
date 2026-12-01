@@ -41,11 +41,11 @@
 
 === A1 summary ===
 suite=2d provider=claude-cli model=opus nets=40 skipped=0  control=none  options=shown
-accuracy 0.725 (29/40, 95% CI 0.57-0.84)   (chance = 0.250)   LLM calls=19 cache hits=21   notional API-equivalent cost $3.03
+accuracy 0.725 (29/40, 95% CI 0.57-0.84)   (chance = 0.250)   LLM calls=0 cache hits=40
 rows = truth, cols = prediction
                           xor        circle        spiral          sine    PARSE_FAIL
 xor                         7             1             2             0             0
 circle                      0            10             0             0             0
 spiral                      0             3             2             5             0
 sine                        0             0             0            10             0
-logs: results/a1_claude/2d_claude-cli_opus_1795412471
+logs: results/a1_claude/2d_claude-cli_opus_1795670812

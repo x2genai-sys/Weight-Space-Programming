@@ -1,0 +1,49 @@
+
+## xor2d
+  xor2d trial 0 round 1: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 0 round 2: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 0 round 3: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 0 round 4: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 1 round 1: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 1 round 2: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 1 round 3: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 1 round 4: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 2 round 1: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 2 round 2: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 2 round 3: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+  xor2d trial 2 round 4: balanced accuracy 1.000 (TPR 1.00, TNR 1.00) on 4000 points  (best 1.000)
+
+## circle2d
+  circle2d trial 0 round 1: balanced accuracy 0.990 (TPR 0.98, TNR 1.00) on 4000 points  (best 0.990)
+  circle2d trial 0 round 2: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  circle2d trial 0 round 3: balanced accuracy 0.997 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  circle2d trial 0 round 4: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  circle2d trial 1 round 1: balanced accuracy 0.990 (TPR 0.98, TNR 1.00) on 4000 points  (best 0.990)
+  circle2d trial 1 round 2: balanced accuracy 0.996 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.996)
+  circle2d trial 1 round 3: balanced accuracy 0.994 (TPR 1.00, TNR 0.99) on 4000 points  (best 0.996)
+  circle2d trial 1 round 4: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  circle2d trial 2 round 1: balanced accuracy 0.993 (TPR 1.00, TNR 0.99) on 4000 points  (best 0.993)
+  circle2d trial 2 round 2: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  circle2d trial 2 round 3: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  circle2d trial 2 round 4: balanced accuracy 0.999 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.999)
+
+## cartpole
+  cartpole trial 0 round 1: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 0 round 2: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 0 round 3: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 0 round 4: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 1 round 1: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 1 round 2: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 1 round 3: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 1 round 4: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 2 round 1: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 2 round 2: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 2 round 3: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+  cartpole trial 2 round 4: mean return 500.0/500 over 20 episodes (min 500, max 500)  (best 1.000)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials) ===
+provider=claude-cli model=sonnet  LLM calls=27 cache hits=9  notional API-equivalent cost $0.68
+xor2d      by round: 1.00 -> 1.00 -> 1.00 -> 1.00   | random nets: mean 0.46, max 0.66
+circle2d   by round: 0.99 -> 1.00 -> 1.00 -> 1.00   | random nets: mean 0.50, max 0.52
+cartpole   by round: 1.00 -> 1.00 -> 1.00 -> 1.00   | random nets: mean 0.08, max 0.67
+logs: results/a2_claude/claude-cli_sonnet_1795690742

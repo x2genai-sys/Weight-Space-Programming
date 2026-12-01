@@ -1,0 +1,38 @@
+{
+ "provider": "mock",
+ "model": "mock",
+ "rounds": 1,
+ "trials": 1,
+ "tasks": {
+  "xor2d": {
+   "mean_best_by_round": [
+    1.0
+   ],
+   "per_trial_final": [
+    1.0
+   ],
+   "random_baseline_mean": 0.45755710450348513,
+   "random_baseline_max": 0.6637609934622353
+  },
+  "circle2d": {
+   "mean_best_by_round": [
+    0.5
+   ],
+   "per_trial_final": [
+    0.5
+   ],
+   "random_baseline_mean": 0.5031034763921305,
+   "random_baseline_max": 0.5165468537555401
+  },
+  "cartpole": {
+   "mean_best_by_round": [
+    1.0
+   ],
+   "per_trial_final": [
+    1.0
+   ],
+   "random_baseline_mean": 0.076725,
+   "random_baseline_max": 0.673
+  }
+ }
+}

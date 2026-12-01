@@ -41,11 +41,11 @@
 
 === A1 summary ===
 suite=2d provider=claude-cli model=sonnet nets=40 skipped=0  control=none  options=shown
-accuracy 0.775 (31/40, 95% CI 0.62-0.88)   (chance = 0.250)   LLM calls=15 cache hits=25   notional API-equivalent cost $0.44
+accuracy 0.775 (31/40, 95% CI 0.62-0.88)   (chance = 0.250)   LLM calls=0 cache hits=40
 rows = truth, cols = prediction
                           xor        circle        spiral          sine    PARSE_FAIL
 xor                         8             0             1             1             0
 circle                      0            10             0             0             0
 spiral                      0             2             5             3             0
 sine                        0             1             1             8             0
-logs: results/a1_claude/2d_claude-cli_sonnet_1795170235
+logs: results/a1_claude/2d_claude-cli_sonnet_1795670820

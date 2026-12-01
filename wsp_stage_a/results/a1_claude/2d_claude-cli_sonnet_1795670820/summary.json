@@ -1,0 +1,27 @@
+{
+ "suite": "2d",
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "accuracy": 0.775,
+ "n": 40,
+ "confusion": {
+  "xor": {
+   "xor": 8,
+   "spiral": 1,
+   "sine": 1
+  },
+  "circle": {
+   "circle": 10
+  },
+  "spiral": {
+   "circle": 2,
+   "sine": 3,
+   "spiral": 5
+  },
+  "sine": {
+   "sine": 8,
+   "spiral": 1,
+   "circle": 1
+  }
+ }
+}

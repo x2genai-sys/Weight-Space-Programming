@@ -97,7 +97,7 @@ grep -h -A4 "A2 summary" logs/a2_*.txt
 
 # Next experiments: step-by-step run order (updated 2026-11-26)
 
-Already done and cached (re-running is free): sections 1 and 2 for sonnet, section 1 for opus. Not done: everything below.
+Already done and cached (re-running is free): sections 1 and 2 for both sonnet and opus (step 1 below, opus shuffled, is done: 22.5%). Sonnet hidden options is 31/40 done. Not done: the rest.
 Work through these in order. Run from `wsp_stage_a/` with `mkdir -p logs` done. If a run prints
 `usage_limit_reached` / "You've hit your 5-hour limit", stop, wait for the reset time it prints, then re-run the **same**
 command (finished calls come from the cache, only the missing ones cost anything).
@@ -184,3 +184,100 @@ git status --short | head -40
 Copy the headline numbers into the results table in `README_stage_a.md` ("Status and next steps"), mark finished items as
 done there, and note the date. Before committing, add `.wsp_cache*/`, `__pycache__/`, `*:Zone.Identifier`, `debug_run.py`
 and `test.py` to `.gitignore`. Keep `results/` and `logs/`.
+
+---
+
+# Next experiments after the 2026-12-01 results (copy-paste, in order)
+
+Done and cached: A1 2D (shown / shuffled / hidden, sonnet and opus), A2 zero-shot (sonnet, opus) and sonnet 4 rounds,
+LeNet sonnet on 9 nets (normal and shuffled). Same rules as above: run from `wsp_stage_a/`, one model per sitting, and if you
+hit a usage limit re-run the same command later (finished calls come from the cache).
+
+## Step 8: LeNet no-LLM baseline (free, run first)
+
+Tells you whether the 15 nets are separable by simple weight statistics. If this scores well and the LLM scored chance, the
+signal exists and the model is not using it. Leave-one-out nearest centroid on 8 features (conv1 / conv2 / fc mean |w|,
+conv1 kernel-sum spread, and the conv1 bias mean).
+
+```bash
+python - <<'PY' 2>&1 | tee logs/lenet_baseline.txt
+import glob, numpy as np
+X, y = [], []
+for f in sorted(glob.glob("nets/lenet/*.npz")):
+    z = np.load(f, allow_pickle=True)
+    c1 = z["conv1.weight"]; s = c1.reshape(4, -1).sum(1)
+    X.append([np.abs(c1).mean(), np.abs(z["conv2.weight"]).mean(), np.abs(z["fc.weight"]).mean(),
+              s.mean(), np.abs(s).mean(), s.std(), z["conv1.bias"].mean(), z["conv2.bias"].mean()])
+    y.append(f.split("/")[-1].rsplit("_", 1)[0])
+X, y = np.array(X), np.array(y)
+X = (X - X.mean(0)) / X.std(0)
+ok = 0
+for i in range(len(y)):
+    m = np.arange(len(y)) != i
+    cents = {c: X[m & (y == c)].mean(0) for c in set(y)}
+    pred = min(cents, key=lambda c: np.linalg.norm(X[i] - cents[c]))
+    ok += pred == y[i]
+print(f"leave-one-out nearest-centroid accuracy: {ok}/{len(y)} = {ok/len(y):.2f}  (chance 0.33)")
+PY
+```
+
+## Step 9: LeNet, all 15 nets, sonnet (the 9 already done come from the cache)
+
+Smoke test the cache first (should show 9 cache hits, 0 calls), then the 6 new nets, then the shuffled control.
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets nets --limit 3 --out results/a1_claude 2>&1 | tee logs/a1_lenet_sonnet_check.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets nets --out results/a1_claude 2>&1 | tee logs/a1_lenet_sonnet_n15.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets nets --shuffle tensor --out results/a1_claude 2>&1 | tee logs/a1_lenet_sonnet_n15_shuffled.txt
+```
+
+## Step 10: LeNet with opus (does kmnist ever get predicted?)
+
+About 14.5k tokens per call, so raise the timeout. Test with one net per class first.
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets --limit 1 --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_opus_test.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_opus_n15.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets --shuffle tensor --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_opus_n15_shuffled.txt
+```
+
+## Step 11: LeNet with fewer digits (shorter context, tests the "long context" explanation)
+
+Two decimals cuts the prompt by roughly a third. Compare against step 9 on the same nets.
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets nets --digits 2 --out results/a1_claude 2>&1 | tee logs/a1_lenet_sonnet_d2.txt
+```
+
+## Step 12: A2 opus with feedback (the last missing A2 run)
+
+Expect about 1.00 everywhere, since the tasks are at the ceiling. It is cheap, so it completes the table.
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model opus --rounds 4 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_opus_r4.txt
+```
+
+## Step 13: A1 repeats for a variance estimate (2D, fresh cache dirs)
+
+Costs the same as the original runs (opus about $5 per run). Do sonnet first.
+
+```bash
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model sonnet --nets nets --cache-dir .wsp_cache_rep2 --out results/a1_claude_rep2 2>&1 | tee logs/a1_sonnet_rep2.txt
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus   --nets nets --cache-dir .wsp_cache_rep2 --out results/a1_claude_rep2 2>&1 | tee logs/a1_opus_rep2.txt
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model sonnet --nets nets --hidden-options --cache-dir .wsp_cache_rep2 --out results/a1_claude_rep2 2>&1 | tee logs/a1_sonnet_hidden_rep2.txt
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus   --nets nets --hidden-options --cache-dir .wsp_cache_rep2 --out results/a1_claude_rep2 2>&1 | tee logs/a1_opus_hidden_rep2.txt
+```
+
+## Step 14: Collect the new numbers
+
+```bash
+grep -h -E "^suite=|^accuracy|control=" logs/a1_lenet_*.txt
+cat logs/lenet_baseline.txt
+grep -h -A4 "A2 summary" logs/a2_opus_r4.txt
+```
+
+## Still needs code changes (no command yet)
+
+* **Harder A2 tasks** (e.g. spiral classifier, MountainCar for Stage B): add entries to `TASKS` in `wsp/write_tasks.py`.
+  Zero-shot is already at the ceiling on xor2d / circle2d / cartpole.
+* **Neuron-permutation control for A1**: `--shuffle` only accepts `none` and `tensor`. Needs a new option in `wsp/run_a1.py`.

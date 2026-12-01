@@ -1,0 +1,54 @@
+[1/40] circle_0.npz             truth=circle         pred=circle         conf=0.8  (~2834 tok)
+[2/40] circle_1.npz             truth=circle         pred=circle         conf=0.8  (~2834 tok)
+[3/40] circle_2.npz             truth=circle         pred=circle         conf=0.8  (~2846 tok)
+[4/40] circle_3.npz             truth=circle         pred=circle         conf=0.8  (~2855 tok)
+[5/40] circle_4.npz             truth=circle         pred=circle         conf=0.85  (~2836 tok)
+[6/40] circle_5.npz             truth=circle         pred=circle         conf=0.8  (~2819 tok)
+[7/40] circle_6.npz             truth=circle         pred=circle         conf=0.85  (~2844 tok)
+[8/40] circle_7.npz             truth=circle         pred=circle         conf=0.8  (~2846 tok)
+[9/40] circle_8.npz             truth=circle         pred=circle         conf=0.85  (~2850 tok)
+[10/40] circle_9.npz             truth=circle         pred=circle         conf=0.85  (~2845 tok)
+[11/40] sine_0.npz               truth=sine           pred=None           conf=0.55  (~2835 tok)
+  [llm] slow claude call: 183s
+[12/40] sine_1.npz               truth=sine           pred=sine           conf=0.45  (~2846 tok)
+[13/40] sine_2.npz               truth=sine           pred=circle         conf=0.72  (~2846 tok)
+[14/40] sine_3.npz               truth=sine           pred=None           conf=0.55  (~2855 tok)
+[15/40] sine_4.npz               truth=sine           pred=None           conf=0.55  (~2832 tok)
+[16/40] sine_5.npz               truth=sine           pred=None           conf=0.6  (~2848 tok)
+[17/40] sine_6.npz               truth=sine           pred=None           conf=0.55  (~2856 tok)
+  [llm] slow claude call: 177s
+[18/40] sine_7.npz               truth=sine           pred=None           conf=0.6  (~2845 tok)
+[19/40] sine_8.npz               truth=sine           pred=spiral         conf=0.55  (~2843 tok)
+[20/40] sine_9.npz               truth=sine           pred=None           conf=0.5  (~2842 tok)
+[21/40] spiral_0.npz             truth=spiral         pred=circle         conf=0.55  (~2865 tok)
+[22/40] spiral_1.npz             truth=spiral         pred=spiral         conf=0.45  (~2845 tok)
+[23/40] spiral_2.npz             truth=spiral         pred=spiral         conf=0.45  (~2870 tok)
+  [llm] slow claude call: 128s
+[24/40] spiral_3.npz             truth=spiral         pred=spiral         conf=0.45  (~2862 tok)
+[25/40] spiral_4.npz             truth=spiral         pred=circle         conf=0.55  (~2854 tok)
+[26/40] spiral_5.npz             truth=spiral         pred=circle         conf=0.6  (~2860 tok)
+[27/40] spiral_6.npz             truth=spiral         pred=None           conf=0.7  (~2854 tok)
+[28/40] spiral_7.npz             truth=spiral         pred=circle         conf=0.5  (~2850 tok)
+[29/40] spiral_8.npz             truth=spiral         pred=spiral         conf=0.45  (~2847 tok)
+[30/40] spiral_9.npz             truth=spiral         pred=spiral         conf=0.45  (~2834 tok)
+[31/40] xor_0.npz                truth=xor            pred=circle         conf=0.6  (~2863 tok)
+[32/40] xor_1.npz                truth=xor            pred=xor            conf=0.85  (~2851 tok)
+[33/40] xor_2.npz                truth=xor            pred=xor            conf=0.8  (~2860 tok)
+[34/40] xor_3.npz                truth=xor            pred=spiral         conf=0.5  (~2846 tok)
+[35/40] xor_4.npz                truth=xor            pred=xor            conf=0.8  (~2853 tok)
+[36/40] xor_5.npz                truth=xor            pred=xor            conf=0.88  (~2865 tok)
+[37/40] xor_6.npz                truth=xor            pred=xor            conf=0.85  (~2872 tok)
+[38/40] xor_7.npz                truth=xor            pred=xor            conf=0.8  (~2855 tok)
+[39/40] xor_8.npz                truth=xor            pred=xor            conf=0.85  (~2850 tok)
+[40/40] xor_9.npz                truth=xor            pred=xor            conf=0.88  (~2864 tok)
+
+=== A1 summary ===
+suite=2d provider=claude-cli model=opus nets=40 skipped=0  control=none  options=hidden
+accuracy 0.600 (24/40, 95% CI 0.45-0.74)   (chance = 0.250)   LLM calls=40 cache hits=0   notional API-equivalent cost $6.96
+rows = truth, cols = prediction
+                          xor        circle        spiral          sine    PARSE_FAIL
+xor                         8             1             1             0             0
+circle                      0            10             0             0             0
+spiral                      0             4             5             0             1
+sine                        0             1             1             1             7
+logs: results/a1_claude/2d_claude-cli_opus_1795686844

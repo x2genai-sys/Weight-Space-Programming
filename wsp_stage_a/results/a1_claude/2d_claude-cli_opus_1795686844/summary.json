@@ -1,0 +1,28 @@
+{
+ "suite": "2d",
+ "provider": "claude-cli",
+ "model": "opus",
+ "accuracy": 0.6,
+ "n": 40,
+ "confusion": {
+  "xor": {
+   "circle": 1,
+   "xor": 8,
+   "spiral": 1
+  },
+  "circle": {
+   "circle": 10
+  },
+  "spiral": {
+   "circle": 4,
+   "spiral": 5,
+   "PARSE_FAIL": 1
+  },
+  "sine": {
+   "PARSE_FAIL": 7,
+   "sine": 1,
+   "circle": 1,
+   "spiral": 1
+  }
+ }
+}

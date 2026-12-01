@@ -1,0 +1,53 @@
+{
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "rounds": 4,
+ "trials": 3,
+ "tasks": {
+  "xor2d": {
+   "mean_best_by_round": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "per_trial_final": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "random_baseline_mean": 0.45755710450348513,
+   "random_baseline_max": 0.6637609934622353
+  },
+  "circle2d": {
+   "mean_best_by_round": [
+    0.9912500740066745,
+    0.9973243341216992,
+    0.9974002450616343,
+    0.9983265835783777
+   ],
+   "per_trial_final": [
+    0.9981139983235541,
+    0.9981139983235541,
+    0.9987517540880249
+   ],
+   "random_baseline_mean": 0.5031034763921305,
+   "random_baseline_max": 0.5165468537555401
+  },
+  "cartpole": {
+   "mean_best_by_round": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "per_trial_final": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "random_baseline_mean": 0.076725,
+   "random_baseline_max": 0.673
+  }
+ }
+}

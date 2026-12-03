@@ -14,6 +14,10 @@ TASKS: Dict[str, dict] = {
     "xor2d": dict(layers=[2, 8, 1], kind="cls", target="xor"),
     "circle2d": dict(layers=[2, 12, 1], kind="cls", target="circle"),
     "cartpole": dict(layers=[4, 8, 2], kind="rl"),
+    # harder tasks (xor/circle/cartpole are at the 1.00 ceiling for sonnet and opus)
+    "sine2d": dict(layers=[2, 12, 1], kind="cls", target="sine"),
+    "sine2d_small": dict(layers=[2, 4, 1], kind="cls", target="sine"),   # same task, less capacity
+    "spiral2d": dict(layers=[2, 16, 16, 1], kind="cls", target="spiral"),
 }
 
 _TASK_TEXT = {
@@ -24,6 +28,23 @@ _TASK_TEXT = {
     "circle2d": (
         "Input is a 2D point (x, y) with x, y in [-1, 1]. The single output is a logit: predict class 1 "
         "iff logit > 0. Target: class 1 when the point is inside the disk x^2 + y^2 < 0.5, else class 0."
+    ),
+    "sine2d": (
+        "Input is a 2D point (x, y) with x, y in [-1, 1]. The single output is a logit: predict class 1 "
+        "iff logit > 0. Target: class 1 when the point lies ABOVE the curve y = 0.6*sin(3x), i.e. y > 0.6*sin(3x), else class 0. "
+        "The curve is a wave with about one full period across the square, so a single straight line is not enough."
+    ),
+    "sine2d_small": (
+        "Input is a 2D point (x, y) with x, y in [-1, 1]. The single output is a logit: predict class 1 "
+        "iff logit > 0. Target: class 1 when the point lies ABOVE the curve y = 0.6*sin(3x), i.e. y > 0.6*sin(3x), else class 0. "
+        "The curve is a wave with about one full period across the square, so a single straight line is not enough. "
+        "The hidden layer has only 4 units, so you must approximate the wave with a few linear pieces."
+    ),
+    "spiral2d": (
+        "Input is a 2D point (x, y) with x, y in [-1, 1]. The single output is a logit: predict class 1 "
+        "iff logit > 0. Target: with r = sqrt(x^2 + y^2) and theta = atan2(y, x) (in (-pi, pi]), class 1 when "
+        "cos(theta - 2*pi*r) > 0, else class 0. This is a one-turn spiral band: at radius r the class-1 wedge is centred on the "
+        "angle 2*pi*r (wrapping around) and is half a turn wide. A perfect score is not expected; a good partial score counts."
     ),
     "cartpole": (
         "The network is a policy for Gymnasium's CartPole-v1. Input = observation "

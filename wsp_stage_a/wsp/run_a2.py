@@ -18,6 +18,7 @@ import numpy as np
 
 from .llm import MANUAL_HELP, PendingManual, add_llm_args, make_llm
 from .mock import mock_write
+from .make_nets import MIN_ACC, accuracy, sample, train_mlp_np  # noqa: F401
 from .nets import init_mlp
 from .serialize import parse_written_weights
 from .write_tasks import TASKS, base_prompt, compact_json, evaluate, feedback_section, spec
@@ -43,6 +44,16 @@ def run_trial(llm, task, rounds, temperature, trial):
         records.append(dict(task=task, trial=trial, round=r, score=score, detail=detail, error=err, prompt=prompt, response=text))
         print(f"  {task} trial {trial} round {r}: {'ERROR ' + err if err else detail}  (best {best:.3f})")
     return best_curve, records
+
+
+def trained_reference(task):
+    """Gradient-trained net with the same architecture, scored by the same evaluator (a practical ceiling for hand-writing)."""
+    t = TASKS[task]
+    if t["kind"] != "cls":
+        return None
+    rng = np.random.default_rng(7)
+    X, y = sample(t["target"], 4000, rng)
+    return float(evaluate(task, train_mlp_np(X, y, t["layers"], 3000, 1e-2, rng))[0])
 
 
 def main():
@@ -74,7 +85,8 @@ def main():
         rng = np.random.default_rng(0)
         rnd = [evaluate(task, init_mlp(TASKS[task]["layers"], rng))[0] for _ in range(20)]
         summary[task] = dict(mean_best_by_round=np.mean(curves, 0).tolist(), per_trial_final=[c[-1] for c in curves],
-                             random_baseline_mean=float(np.mean(rnd)), random_baseline_max=float(np.max(rnd)))
+                             random_baseline_mean=float(np.mean(rnd)), random_baseline_max=float(np.max(rnd)),
+                             trained_reference=trained_reference(task))
     if llm.pending:
         print(MANUAL_HELP.format(n=len(llm.pending), d=a.manual_dir))
         return
@@ -89,7 +101,8 @@ def main():
           + (f"  notional API-equivalent cost ${llm.notional_cost:.2f}" if llm.notional_cost else ""))
     for task, s in summary.items():
         curve = " -> ".join(f"{v:.2f}" for v in s["mean_best_by_round"])
-        print(f"{task:10s} by round: {curve}   | random nets: mean {s['random_baseline_mean']:.2f}, max {s['random_baseline_max']:.2f}")
+        print(f"{task:10s} by round: {curve}   | random nets: mean {s['random_baseline_mean']:.2f}, max {s['random_baseline_max']:.2f}"
+              + (f", gradient-trained {s['trained_reference']:.2f}" if s.get("trained_reference") is not None else ""))
     print(f"logs: {run_dir}")
 
 

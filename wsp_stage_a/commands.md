@@ -382,7 +382,7 @@ python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets net
 python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --shuffle tensor --cache-dir .wsp_cache_rep2 --claude-timeout 1800 --out results/a1_claude_rep2 2>&1 | tee logs/a1_lenet_e10_opus_scaled_shuffled_rep2.txt
 ```
 
-## Step 22: More 2D nets for the headline A1 result (free to train; old nets come from the cache)
+## Step 22 (OPTIONAL, skip unless you want n=80): More 2D nets for the headline A1 result
 
 The 2D result (opus shuffled 22.5% vs real 72.5%, sonnet shuffled 42.5%) is the main A1 finding and rests on n=40. Seeds are fixed,
 so `--n 20` regenerates the same first 10 nets per class (same prompts, so those calls are cached) and adds 10 new ones. Only the new
@@ -453,30 +453,48 @@ five framings have already come out at chance.
 3. Steps 24-25 are either run, or explicitly listed as not done in `README.md`.
 4. `README.md` tables are updated and `.gitignore` is fixed (see step 7), `nets_lenet_e10/` is committed.
 
-## Then A2: harder write tasks (NEEDS CODE; the current tasks are at the ceiling)
+## Then A2: harder write tasks (implemented 2026-12-03)
 
 xor2d, circle2d and cartpole all score ~1.00 zero-shot for sonnet and opus, so they cannot separate models or show a benefit from
-feedback. Add harder entries to `TASKS` in `wsp/write_tasks.py` (target functions live in `wsp/data2d.py`), then run the same commands
-as step 3 with `--tasks <name>`:
+feedback. Three harder tasks are now in `TASKS` (`wsp/write_tasks.py`):
 
-* `spiral2d`: the one-turn spiral band from `wsp/data2d.py` on a 2-16-16-1 net (hard to hand-write; balanced accuracy 0.5 = constant).
-* `sine2d`: class 1 above `y = 0.6 sin(3x)` (the boundary models misread as "two moons" in A1); a good write-vs-read comparison.
-* A smaller net for each, to test how much capacity matters (`layers` in the task entry).
-* MountainCar for Stage B: needs a new `_eval_mountaincar` beside `_eval_cartpole` and a "fix this failing policy" prompt.
+| Task | Net | Why |
+|---|---|---|
+| `sine2d` | 2-12-1 | class 1 above `y = 0.6 sin(3x)`; the boundary the models misread as "two moons" in A1 |
+| `sine2d_small` | 2-4-1 | same task, 4 hidden units: tests whether the model can budget capacity |
+| `spiral2d` | 2-16-16-1 | one-turn spiral band: hard to hand-write; the A1 weak class |
 
-Suggested order, one model per sitting, zero-shot first and then feedback to separate "can write it" from "can improve it":
+The summary now also prints a **gradient-trained reference** for the same architecture (mock run: sine2d 0.99, sine2d_small 0.98,
+spiral2d 0.98), so you can see how far hand-writing is from what training reaches. Random nets and the constant predictor score 0.5.
+
+Check the plumbing for free first (no LLM; expect xor2d / cartpole 1.00, the new tasks ~0.5 because the mock has no oracle for them):
 
 ```bash
-python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_sonnet_spiral_r1.txt
-python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_sonnet_spiral_r6.txt
-python -m wsp.run_a2 --provider claude-cli --model opus   --tasks spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_opus_spiral_r1.txt
-python -m wsp.run_a2 --provider claude-cli --model opus   --tasks spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_opus_spiral_r6.txt
+python -m wsp.run_a2 --provider mock --tasks xor2d sine2d sine2d_small spiral2d --rounds 1 --trials 1 --out results/a2_mock
 ```
+
+Then zero-shot first, then 6 feedback rounds, to separate "can write it" from "can improve it". Do a 1-trial test first, one model per sitting:
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 1 --out results/a2_claude 2>&1 | tee logs/a2_hard_sonnet_test.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_sonnet_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_sonnet_r6.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_opus_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks sine2d sine2d_small spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_opus_r6.txt
+```
+
+Collect: `grep -h -A6 "A2 summary" logs/a2_hard_*.txt`. The `--rounds 6` run reuses the round-1 replies from the cache, so it only
+pays for rounds 2-6. Read: a gap between round 1 and round 6 is the benefit of feedback; a gap between sonnet and opus is a model
+difference (trial-to-trial spread with 3 trials is large, so look at `per_trial_final` in `summary.json`, not just the mean).
+
+Still to add later: MountainCar for Stage B (needs a new `_eval_mountaincar` beside `_eval_cartpole` and a "fix this failing policy" prompt).
+
+---
 
 ## Still needs code changes (listed above as steps 24-25 and the A2 section)
 
 * **Label-permutation control** (step 24) and **per-class fc view** (step 25).
 * **Opus effort setting**: try `--claude-args` with whatever effort flag your CLI version offers (`claude --help`); not wired in.
-* **Harder A2 tasks and MountainCar** (section above).
+* **MountainCar for Stage B** (A2 hard tasks are done, see above).
 * **Neuron-permutation control for A1**: `--shuffle` only accepts `none` and `tensor`. Add `neuron`, which permutes hidden units in
   each layer and the matching rows/columns of the next layer (the function is unchanged, so accuracy should stay the same).

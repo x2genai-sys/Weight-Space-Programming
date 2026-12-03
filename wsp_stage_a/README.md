@@ -230,7 +230,7 @@ in step 15, longer training did not make the datasets easier to tell apart from 
 
 ### Not done yet
 1. **Label-permutation control** for LeNet (Ahmed): train nets whose class order is permuted. Needs `--label-perm` in `wsp/make_lenet.py`.
-2. **A2 on harder tasks** (ceiling reached on xor / circle / cartpole).
+2. **A2 on harder tasks**: implemented (`sine2d`, `sine2d_small`, `spiral2d`; commands in `commands.md`, section "Then A2"), not yet run with Claude.
 3. **Neuron-permutation control** for A1 (not implemented).
 4. **Stage B** (MountainCar fix): no runner yet.
 
@@ -248,7 +248,7 @@ The LeNet dataset-naming task has now failed in five different framings, so more
      the baseline did not move with 10 epochs, so size or architecture is the lever, not epochs.
    * *Break the "mnist" default* by balancing the prompt (answer-order randomisation, or hide the names and ask a descriptive question)
      and by adding the label-permutation control above.
-3. **A2 on harder tasks** (spiral classifier, then MountainCar). This is where the models can still be separated and where
+3. **Run A2 on the new hard tasks** (sine2d, sine2d_small, spiral2d), then MountainCar. This is where the models can still be separated and where
    feedback rounds should matter, since the current tasks are at the ceiling.
 4. **Neuron-permutation control** for 2D A1 (function-preserving), to show the 2D reading is of function and not of unit order.
 5. **Opus effort setting**: try an effort flag through `--claude-args` on the 2D hidden-options run, where opus and sonnet are close.

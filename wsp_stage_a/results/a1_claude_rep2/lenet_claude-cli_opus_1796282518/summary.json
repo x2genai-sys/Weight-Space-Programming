@@ -1,0 +1,21 @@
+{
+ "suite": "lenet",
+ "provider": "claude-cli",
+ "model": "opus",
+ "accuracy": 0.4666666666666667,
+ "n": 15,
+ "confusion": {
+  "mnist": {
+   "fashion-mnist": 1,
+   "mnist": 4
+  },
+  "fashion-mnist": {
+   "fashion-mnist": 3,
+   "mnist": 2
+  },
+  "kmnist": {
+   "mnist": 3,
+   "fashion-mnist": 2
+  }
+ }
+}

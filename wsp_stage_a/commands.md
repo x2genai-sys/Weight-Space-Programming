@@ -348,10 +348,135 @@ cat logs/lenet_baseline.txt logs/lenet_baseline_e10.txt
 grep -h -E "^suite=|^accuracy|control=" logs/a1_lenet_*.txt
 ```
 
-## Still needs code changes (no command yet)
+---
 
-* **Label-permutation control** (Ahmed, arXiv 2611.08070): train nets whose output classes are in a shuffled order, to check the
-  model answers from weights and not from the famous-dataset prior. Needs a `--label-perm` option in `wsp/make_lenet.py`.
+# Steps 20-26 after the 2026-12-03 LeNet results (closing out A1, then A2)
+
+Steps 15-19 are done (see `README.md`): 10-epoch nets, `--view scaled` and binary tasks did not make the models read dataset
+identity. The models mostly answer "mnist" and the shuffled control matches real weights. Steps 20-23 below run with the current
+code and test the remaining explanations. Steps 24-25 need small code changes (specs given). Step 26 is the exit check for A1.
+Same rules as before: run from `wsp_stage_a/`, one model per sitting, re-run the same command after a usage limit.
+
+## Step 20: LeNet hidden options (free-text answer, breaks the "pick from a list" default)
+
+Checks whether the "mnist" default comes from the candidate list. Test one net per class first, then all 15 on the 10-epoch nets.
+Alias matching is for 2D tasks, so read the `PARSE_FAIL` column and a few replies before trusting a low number.
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --hidden-options --limit 1 --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_hidden_test.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --hidden-options --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_hidden.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --hidden-options --shuffle tensor --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_hidden_shuffled.txt
+```
+
+Read it as: if hidden accuracy stays near chance, the model has no usable cue. If many answers are "mnist-like digits" or "handwritten",
+the model sees stroke structure but cannot separate the three datasets.
+
+## Step 21: Variance check on the one LeNet result that mattered (opus, scaled)
+
+Every LeNet number so far is one sample per net, and the real-vs-shuffled gap is 1-2 nets. Re-sample with a fresh cache
+(temperature cannot be set through the CLI, so variation comes from the model). If the three samples disagree by more than 2 nets
+the earlier comparisons are noise.
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --cache-dir .wsp_cache_rep2 --claude-timeout 1800 --out results/a1_claude_rep2 2>&1 | tee logs/a1_lenet_e10_opus_scaled_rep2.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --shuffle tensor --cache-dir .wsp_cache_rep2 --claude-timeout 1800 --out results/a1_claude_rep2 2>&1 | tee logs/a1_lenet_e10_opus_scaled_shuffled_rep2.txt
+```
+
+## Step 22: More 2D nets for the headline A1 result (free to train; old nets come from the cache)
+
+The 2D result (opus shuffled 22.5% vs real 72.5%, sonnet shuffled 42.5%) is the main A1 finding and rests on n=40. Seeds are fixed,
+so `--n 20` regenerates the same first 10 nets per class (same prompts, so those calls are cached) and adds 10 new ones. Only the new
+nets cost anything. Check first that the old nets are reproduced (`cmp` should print nothing for a net you already have):
+
+```bash
+python -m wsp.make_nets --suite 2d --n 20 --out nets_n20 2>&1 | tee logs/make_2d_n20.txt
+python - <<'PY'
+import numpy as np
+a = np.load("nets/2d/spiral_3.npz", allow_pickle=True); b = np.load("nets_n20/2d/spiral_3.npz", allow_pickle=True)
+print("identical to old net:", all(np.array_equal(a[k], b[k]) for k in a.files if k != "__meta__"))
+PY
+```
+
+If it prints `True`, run the four main A1 settings on 80 nets (`--cache-dir` default, so the first 40 are free). Opus first:
+
+```bash
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus --nets nets_n20 --out results/a1_claude_n20 2>&1 | tee logs/a1_opus_n20.txt
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus --nets nets_n20 --shuffle tensor --out results/a1_claude_n20 2>&1 | tee logs/a1_opus_n20_shuffled.txt
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model sonnet --nets nets_n20 --out results/a1_claude_n20 2>&1 | tee logs/a1_sonnet_n20.txt
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model sonnet --nets nets_n20 --shuffle tensor --out results/a1_claude_n20 2>&1 | tee logs/a1_sonnet_n20_shuffled.txt
+```
+
+If it prints `False`, the net generator is not reproducible; skip this step and report n=40 with its CI.
+
+## Step 23: Collect the step 20-22 numbers
+
+```bash
+grep -h -E "^suite=|^accuracy|control=" logs/a1_lenet_e10_opus_hidden*.txt logs/a1_lenet_e10_opus_scaled_*rep2.txt logs/a1_*n20*.txt
+for d in results/a1_claude/lenet_*; do echo "$d: $(python -c "import json,collections; print(dict(collections.Counter(json.loads(l)['pred'] for l in open('$d/records.jsonl'))))" 2>/dev/null)"; done
+```
+
+## Step 24: Label-permutation control for LeNet (NEEDS CODE, then run)
+
+Tests whether the model answers from weights or from the famous-dataset prior (Ahmed, arXiv 2611.08070). Code change in
+`wsp/make_lenet.py`: add a `--label-perm` option to `make_nets` that trains each net on targets `perm[y]` with a fixed random
+permutation of the 10 output classes (store `"label_perm": true` in the metadata). Then train a small set in its own directory and
+run the usual prompt on it:
+
+```bash
+python -m wsp.make_nets --suite lenet --n 5 --lenet-epochs 10 --label-perm --out nets_lenet_e10_perm
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10_perm --view scaled --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_perm_opus_scaled.txt
+```
+
+If accuracy matches the unpermuted nets, the model is using something that does not depend on class order. If it falls to chance
+while the no-LLM baseline (step 15 script on this directory) is unchanged, the model leans on output-layer shape and dataset priors.
+
+## Step 25: Per-class fc view (NEEDS CODE, then run)
+
+The 1,280 fc weights are printed as one flat list. Code change in `wsp/run_a1.py` (`scaled_text`): add `--view perclass`, which prints
+the fc matrix as 10 rows (one per output class) of 8 groups of 16 (one group per conv2 channel), scaled like the conv kernels,
+plus the per-class bias. This puts the class templates where they can be compared. Then:
+
+```bash
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view perclass --limit 1 --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_perclass_test.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view perclass --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_perclass.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view perclass --shuffle tensor --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_perclass_shuffled.txt
+```
+
+## Step 26: Is A1 complete? (exit check before A2)
+
+Stop A1 and move to A2 when all of these are true. Do not keep adding LeNet variants after that: the baseline signal is small and
+five framings have already come out at chance.
+
+1. 2D A1 is reported at n >= 40 (or 80 if step 22 ran) for shown / shuffled / hidden, both models, with CIs.
+2. The LeNet result is reported with the plain, scaled, hidden-options and binary runs, and the repeat from step 21 shows the
+   real-vs-shuffled gap is within noise (or not).
+3. Steps 24-25 are either run, or explicitly listed as not done in `README.md`.
+4. `README.md` tables are updated and `.gitignore` is fixed (see step 7), `nets_lenet_e10/` is committed.
+
+## Then A2: harder write tasks (NEEDS CODE; the current tasks are at the ceiling)
+
+xor2d, circle2d and cartpole all score ~1.00 zero-shot for sonnet and opus, so they cannot separate models or show a benefit from
+feedback. Add harder entries to `TASKS` in `wsp/write_tasks.py` (target functions live in `wsp/data2d.py`), then run the same commands
+as step 3 with `--tasks <name>`:
+
+* `spiral2d`: the one-turn spiral band from `wsp/data2d.py` on a 2-16-16-1 net (hard to hand-write; balanced accuracy 0.5 = constant).
+* `sine2d`: class 1 above `y = 0.6 sin(3x)` (the boundary models misread as "two moons" in A1); a good write-vs-read comparison.
+* A smaller net for each, to test how much capacity matters (`layers` in the task entry).
+* MountainCar for Stage B: needs a new `_eval_mountaincar` beside `_eval_cartpole` and a "fix this failing policy" prompt.
+
+Suggested order, one model per sitting, zero-shot first and then feedback to separate "can write it" from "can improve it":
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_sonnet_spiral_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_sonnet_spiral_r6.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_opus_spiral_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_opus_spiral_r6.txt
+```
+
+## Still needs code changes (listed above as steps 24-25 and the A2 section)
+
+* **Label-permutation control** (step 24) and **per-class fc view** (step 25).
 * **Opus effort setting**: try `--claude-args` with whatever effort flag your CLI version offers (`claude --help`); not wired in.
-* **Harder A2 tasks** (e.g. spiral classifier, MountainCar for Stage B): add entries to `TASKS` in `wsp/write_tasks.py`.
-* **Neuron-permutation control for A1**: `--shuffle` only accepts `none` and `tensor`.
+* **Harder A2 tasks and MountainCar** (section above).
+* **Neuron-permutation control for A1**: `--shuffle` only accepts `none` and `tensor`. Add `neuron`, which permutes hidden units in
+  each layer and the matching rows/columns of the next layer (the function is unchanged, so accuracy should stay the same).

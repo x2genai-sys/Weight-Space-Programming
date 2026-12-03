@@ -1,0 +1,20 @@
+[1/10] fashion-mnist_0.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.55  (~12299 tok)
+[2/10] fashion-mnist_1.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.6  (~12301 tok)
+[3/10] fashion-mnist_2.npz      truth=fashion-mnist  pred=mnist          conf=0.55  (~12280 tok)
+[4/10] fashion-mnist_3.npz      truth=fashion-mnist  pred=mnist          conf=0.55  (~12283 tok)
+  [llm] slow claude call: 418s
+[5/10] fashion-mnist_4.npz      truth=fashion-mnist  pred=mnist          conf=0.55  (~12284 tok)
+[6/10] mnist_0.npz              truth=mnist          pred=mnist          conf=0.57  (~12303 tok)
+[7/10] mnist_1.npz              truth=mnist          pred=mnist          conf=0.55  (~12305 tok)
+[8/10] mnist_2.npz              truth=mnist          pred=mnist          conf=0.55  (~12297 tok)
+[9/10] mnist_3.npz              truth=mnist          pred=mnist          conf=0.6  (~12270 tok)
+[10/10] mnist_4.npz              truth=mnist          pred=mnist          conf=0.6  (~12296 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=10 skipped=0  control=tensor  options=shown
+accuracy 0.700 (7/10, 95% CI 0.40-0.89)   (chance = 0.500)   LLM calls=7 cache hits=3   notional API-equivalent cost $0.80
+rows = truth, cols = prediction
+                        mnist fashion-mnist    PARSE_FAIL
+mnist                       5             0             0
+fashion-mnist               3             2             0
+logs: results/a1_claude/lenet_SHUFFLED_claude-cli_opus_1796278999

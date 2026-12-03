@@ -90,7 +90,7 @@ For multi-round A2 (`--rounds > 1`) each re-run advances every trial by one roun
 * The paper's networks, prompts and answer keys are public (CC BY 4.0), so newer models may have seen them. Prefer
   your own freshly trained nets, and keep the shuffled-weights control in mind (Turing Institute note).
 
-## Status and next steps (Claude only, as of 2026-12-01)
+## Status and next steps (Claude only, as of 2026-12-03)
 
 Scope for now: Claude models via `claude-cli` (sonnet, opus). Gemini and local Qwen were only used for early plumbing
 checks (Qwen3-Coder-30B: A1 near chance at 25-33%; see `results/analysis/circle2d_experiment_summary.md` for its A2 circle runs).
@@ -99,7 +99,8 @@ Exact commands for every step, in run order, are in `wsp_stage_a/commands.md` (s
 ### Done
 * Harness: `claude-cli` provider (empty temp dir, no tools, no MCP, user settings ignored, monotonic timeouts, caching),
   `check_claude`, `--shuffle tensor` control, `--hidden-options`, mock oracles (XOR 1.00, CartPole 1.00).
-* 40 trained 2D nets in `nets/2d` (10 each: xor / circle / spiral / sine); 15 trained LeNets in `nets/lenet` (5 per dataset, 3 epochs).
+* 40 trained 2D nets in `nets/2d` (10 each: xor / circle / spiral / sine); 15 trained LeNets in `nets/lenet` (5 per dataset, 3 epochs) and 15 better-trained LeNets in `nets_lenet_e10` (10 epochs).
+* LeNet fixes 1-3 (commands steps 15-19) have been run: 10-epoch nets, `--view scaled`, binary tasks via `--classes`.
 
 ### A1 read, 2D suite (chance 25%, n=40, 95% CI roughly +/-0.14)
 
@@ -170,6 +171,43 @@ the trained nets, and the no-LLM baseline. Points 1 and 2 are read from the repl
 6. *The weights do contain signal.* A leave-one-out nearest-centroid on 8 simple statistics (conv1/conv2/fc mean |w|, conv1
    kernel-sum spread, biases) gets 9/15 = 60%. The LLM did not use it, and 15 nets is too few to say how robust the 60% is.
 
+### A1 read, LeNet fixes (10-epoch nets, compact view, binary tasks; run 2026-12-02/03)
+
+**Fix 1, better-trained nets (`nets_lenet_e10`).** Test accuracy rose to mnist 98.2-98.5%, fashion 85-87%, kmnist 84-86% (was
+97.5% / 79-84% / 79-84%). The free no-LLM baseline did **not** improve: 9/15 = 60% (same as the 3-epoch nets). By the decision rule
+in step 15, longer training did not make the datasets easier to tell apart from these statistics.
+
+**Fix 2, `--view scaled` (conv kernels as integers -9..9), n=15, chance 33%.**
+
+| Run (10-epoch nets) | Accuracy (95% CI) | Predicted mnist / fashion / kmnist | Per class m / f / k (of 5) |
+|---|---:|---|---|
+| sonnet scaled | 33.3% (5/15, 0.15-0.58) | 9 / 5 / 1 | 4 / 1 / 0 |
+| sonnet scaled, shuffled | 20.0% (3/15, 0.07-0.45) | 9 / 3 / 3 | 2 / 0 / 1 |
+| opus scaled | 46.7% (7/15, 0.25-0.70) | 12 / 3 / 0 | 5 / 2 / 0 |
+| opus scaled, shuffled | 53.3% (8/15, 0.30-0.75) | 11 / 2 / 3 | 5 / 1 / 2 |
+| opus plain 3-decimal prompt (isolates training) | 46.7% (7/15, 0.25-0.70) | 10 / 5 / 0 | 4 / 3 / 0 |
+
+**Fix 3, binary tasks (opus, scaled view, n=10, chance 50%).**
+
+| Task | Real weights | Shuffled control | Predicted (real) |
+|---|---:|---:|---|
+| mnist vs fashion-mnist | 40% (4/10, 0.17-0.69) | 70% (7/10, 0.40-0.89) | 9 mnist / 1 fashion |
+| mnist vs kmnist | 60% (6/10, 0.31-0.83) | 30% (3/10, 0.11-0.60) | 9 mnist / 1 kmnist |
+
+**Result: none of the three fixes made the LLM read dataset identity.**
+* Opus gets the same 7/15 on the 10-epoch nets whether it sees the plain or the scaled view, and the same 7/15 as on the 3-epoch nets.
+  Neither better training nor the compact view moved it. Sonnet scaled (33%) is at chance.
+* The shuffled control is as good as or better than real weights for opus (53% vs 47% on 3 classes; 70% vs 40% on mnist/fashion).
+  The only run where real beats shuffled is mnist vs kmnist (60% vs 30%), which is 2 nets apart and inside the CI.
+* **The models mostly just answer "mnist"**: opus 12/15 on scaled, 9/10 in both binary runs. Kmnist is still almost never predicted
+  (0/15 plain and scaled for opus; 1/10 in the binary run; 1/15 for sonnet). In the binary mnist/fashion run fashion was right 0/5.
+  Accuracy is then mostly "how many mnist nets are in the sample", which is why the mnist class scores 4-5/5 everywhere.
+* Binary tasks did not make it easier: no run reaches the 80% bar set in step 17, and every binary CI contains 50%.
+* Conclusion for Stage A1: **reading the training dataset from conv/fc weights is not something these models can do at this net size**,
+  while reading 2D function shape (xor / circle / sine) is. The no-LLM baseline (60%) shows a weak signal exists but is small.
+* Caveats: n=10-15 per run, one sample per net, and the `a1_lenet_e10_opus_scaled*` and sonnet logs show 0 LLM calls because they were
+  re-runs from the cache (the cost was recorded in the first run, so no cost is quoted for them).
+
 ### A2 write (Claude, 3 trials per task, score in [0,1]; random nets: xor 0.46, circle 0.50, cartpole 0.08)
 
 | Model | Rounds | xor2d | circle2d | cartpole | Cost (notional) |
@@ -191,27 +229,32 @@ the trained nets, and the no-LLM baseline. Points 1 and 2 are read from the repl
 * Notional cost: opus 2D hidden $6.96, opus 2D shuffled $5.52, opus LeNet $1.97 per 15-net run.
 
 ### Not done yet
-1. **LeNet fixes** (the active workstream; commands in `commands.md` steps 15-19, none run yet): better-trained nets,
-   a compact conv view, and binary tasks. Details below.
-2. **A2 on harder tasks** (ceiling reached).
+1. **Label-permutation control** for LeNet (Ahmed): train nets whose class order is permuted. Needs `--label-perm` in `wsp/make_lenet.py`.
+2. **A2 on harder tasks** (ceiling reached on xor / circle / cartpole).
 3. **Neuron-permutation control** for A1 (not implemented).
+4. **Stage B** (MountainCar fix): no runner yet.
 
-### Next steps for LeNet, in order (drawn from the literature)
-1. **Train better nets** (10 epochs, separate dir `nets_lenet_e10`), re-run the no-LLM baseline on them. If the baseline is well
-   above 60%, the signal grows with training and the LLM may follow. Commands: step 15.
-2. **Control the shape prior and famous-label prior.** Run the LLM with `--hidden-options` (free text) and with the
-   shuffled control side by side on the new nets. Step 16.
-3. **Make the task easier before making it bigger**: binary tasks (mnist vs fashion, the most different pair; mnist vs kmnist,
-   the hardest pair) with chance 50%, so one confusion cannot hide the rest. New flag `--classes` (step 17).
-4. **Put the answer where the model can read it**, as the replication work suggests: new flag `--view scaled` prints conv
-   kernels as integers -9..9 so sign patterns are visible (step 16). Still open: grouping fc weights per class, and an opus effort
-   setting (needs code, see `commands.md`).
-5. **Add a label-permutation / architecture-prior control** (Ahmed): train some nets whose class order is permuted, to check the
-   model is not answering from output-layer shape and famous-dataset priors.
-6. Write up the 2D and LeNet tables with the raw `records.jsonl` kept and the caveats stated plainly.
-7. Housekeeping: `.wsp_cache*/`, `__pycache__`, `*:Zone.Identifier`, `data/` and scratch scripts (`debug_run.py`, `test.py`) are
-   untracked; add them to `.gitignore` before committing, and keep `results/` and `logs/`.
-8. Later: Stage B (MountainCar fix), and re-adding Gemini/Qwen once Claude results are complete.
+### Next steps (in order)
+The LeNet dataset-naming task has now failed in five different framings, so more variants of the same prompt are low value. Priorities:
+
+1. **Stop spending on LeNet-as-is and decide what it should show.** Report the negative result (2D reading works, LeNet naming does not,
+   models default to "mnist") with the tables above and raw `records.jsonl`. Rerunning with more nets only tightens the CI around chance.
+2. **If LeNet is to be pursued, change the task, not the formatting.** Options in order of promise:
+   * *Give the input layer meaning.* The published successes read labelled inputs. Try a net on a task with interpretable input
+     features (e.g. a tabular task with named columns, or a 2D-grid game) and ask for the task or the feature importance.
+   * *Per-class fc view.* Print fc weights grouped by output class with conv2 features summarised, so the answer is not buried
+     (still open from the earlier list).
+   * *Larger, more separable nets* (more filters, longer training) so the no-LLM baseline is well above 60% before asking an LLM;
+     the baseline did not move with 10 epochs, so size or architecture is the lever, not epochs.
+   * *Break the "mnist" default* by balancing the prompt (answer-order randomisation, or hide the names and ask a descriptive question)
+     and by adding the label-permutation control above.
+3. **A2 on harder tasks** (spiral classifier, then MountainCar). This is where the models can still be separated and where
+   feedback rounds should matter, since the current tasks are at the ceiling.
+4. **Neuron-permutation control** for 2D A1 (function-preserving), to show the 2D reading is of function and not of unit order.
+5. **Opus effort setting**: try an effort flag through `--claude-args` on the 2D hidden-options run, where opus and sonnet are close.
+6. Housekeeping: add `.wsp_cache*/`, `__pycache__/`, `*:Zone.Identifier`, `data/`, `debug_run.py`, `test.py` and `temp.txt` to `.gitignore`,
+   keep `results/` and `logs/`; commit `nets_lenet_e10/`.
+7. Later: Stage B, and re-adding Gemini/Qwen once the Claude results are complete.
 
 ### References used for the LeNet fixes
 * Goworek et al., "Replicating and Extending Weight-Space Programming" ([arXiv 2611.21449](https://arxiv.org/abs/2611.21449)):

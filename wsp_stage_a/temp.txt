@@ -1,0 +1,130 @@
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --classes mnist fashion-mnist --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_bin_mnist_fashion.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --classes mnist fashion-mnist --shuffle tensor --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_bin_mnist_fashion_shuffled.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --classes mnist kmnist --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_bin_mnist_kmnist.txt
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled --classes mnist kmnist --shuffle tensor --claude-timeout 1800 --out results/a1_claude 2>&1 | tee logs/a1_lenet_e10_opus_bin_mnist_kmnist_shuffled.txt
+[1/10] fashion-mnist_0.npz      truth=fashion-mnist  pred=mnist          conf=0.68  (~12299 tok)
+[2/10] fashion-mnist_1.npz      truth=fashion-mnist  pred=mnist          conf=0.62  (~12301 tok)
+  [llm] slow claude call: 137s
+[3/10] fashion-mnist_2.npz      truth=fashion-mnist  pred=mnist          conf=0.62  (~12280 tok)
+[4/10] fashion-mnist_3.npz      truth=fashion-mnist  pred=mnist          conf=0.7  (~12283 tok)
+[5/10] fashion-mnist_4.npz      truth=fashion-mnist  pred=mnist          conf=0.62  (~12284 tok)
+[6/10] mnist_0.npz              truth=mnist          pred=fashion-mnist  conf=0.55  (~12303 tok)
+[7/10] mnist_1.npz              truth=mnist          pred=mnist          conf=0.62  (~12305 tok)
+[8/10] mnist_2.npz              truth=mnist          pred=mnist          conf=0.62  (~12297 tok)
+[9/10] mnist_3.npz              truth=mnist          pred=mnist          conf=0.62  (~12270 tok)
+[10/10] mnist_4.npz              truth=mnist          pred=mnist          conf=0.62  (~12296 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=10 skipped=0  control=none  options=shown
+accuracy 0.400 (4/10, 95% CI 0.17-0.69)   (chance = 0.500)   LLM calls=10 cache hits=0   notional API-equivalent cost $1.21
+rows = truth, cols = prediction
+                        mnist fashion-mnist    PARSE_FAIL
+mnist                       4             1             0
+fashion-mnist               5             0             0
+logs: results/a1_claude/lenet_claude-cli_opus_1796276091
+  [llm] slow claude call: 152s
+[1/10] fashion-mnist_0.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.55  (~12299 tok)
+[2/10] fashion-mnist_1.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.6  (~12301 tok)
+[3/10] fashion-mnist_2.npz      truth=fashion-mnist  pred=mnist          conf=0.55  (~12280 tok)
+  [llm] transient error (claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason...), retrying in 4s
+  [llm] transient error (claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason...), retrying in 8s
+  [llm] transient error (claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason...), retrying in 16s
+  [llm] transient error (claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason...), retrying in 32s
+  [llm] transient error (claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason...), retrying in 64s
+  [llm] transient error (claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason...), retrying in 90s
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/run_a1.py", line 242, in <module>
+    main()
+    ~~~~^^
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/run_a1.py", line 202, in main
+    text = llm.complete(prompt, temperature=a.temperature)
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 120, in complete
+    text = self._with_retries(prompt, system, temperature)
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 159, in _with_retries
+    return self._call(prompt, system, temperature)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 178, in _call
+    return self._call_claude_cli(prompt)
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 239, in _call_claude_cli
+    raise RuntimeError(f"claude exited {p.returncode}\n--- stderr ---\n{err[:1500]}\n--- stdout ---\n{out[:1500]}")
+RuntimeError: claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason":"stop_sequence","session_id":"e70a47da-f928-4f32-ae3b-8f33565a1da6","total_cost_usd":0,"usage":{"output_tokens_details":{"thinking_tokens":0},"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0,"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":0},"inference_geo":"","iterations":[],"speed":"standard","fallback_credit":null},"modelUsage":{},"permission_denials":[],"terminal_reason":"api_error","fast_mode_state":"off","fast_mode_disabled_reason":"sdk_opt_in_required","subagent_stats":{"spawned":0,"requested":{"background":0,"foreground":0,"unset":0},"started_in_background":0,"max_depth":0,"spawned_by_subagents":0,"completed":0,"failed":0,"killed":{"parent":0,"user":0,"system":0},"refused":{"depth_limit":0,"concurrency_limit":0,"budget":0},"by_type":{}},"safety_stops":0,"is_error":true,"num_turns":1,"subtype":"success","api_error_status":429,"api_error_type":"rate_limit_error","api_error_origin":"first_party","api_error":"usage_limit_reached","result":"You've hit your 5-hour limit · resets 10:50am (Asia/Karachi)","type":"result","duration_ms":36353,"uuid":"a4d43b60-7e86-40f8-b8e5-04251056d89a","queued_turn_count":0,"result_index":0,"credential_expires_at":"2026-12-18T04:59:05.428Z"}
+
+  [llm] transient error (claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason...), retrying in 4s
+  [llm] transient error (claude exited 1
+--- stderr ---
+
+--- stdout ---
+{"duration_api_ms":0,"stop_reason...), retrying in 8s
+[1/10] kmnist_0.npz             truth=kmnist         pred=mnist          conf=0.55  (~12267 tok)
+[2/10] kmnist_1.npz             truth=kmnist         pred=mnist          conf=0.6  (~12280 tok)
+[3/10] kmnist_2.npz             truth=kmnist         pred=mnist          conf=0.55  (~12266 tok)
+[4/10] kmnist_3.npz             truth=kmnist         pred=kmnist         conf=0.58  (~12270 tok)
+[5/10] kmnist_4.npz             truth=kmnist         pred=mnist          conf=0.55  (~12298 tok)
+[6/10] mnist_0.npz              truth=mnist          pred=mnist          conf=0.62  (~12285 tok)
+[7/10] mnist_1.npz              truth=mnist          pred=mnist          conf=0.57  (~12286 tok)
+[8/10] mnist_2.npz              truth=mnist          pred=mnist          conf=0.55  (~12279 tok)
+[9/10] mnist_3.npz              truth=mnist          pred=mnist          conf=0.57  (~12251 tok)
+[10/10] mnist_4.npz              truth=mnist          pred=mnist          conf=0.6  (~12278 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=10 skipped=0  control=none  options=shown
+accuracy 0.600 (6/10, 95% CI 0.31-0.83)   (chance = 0.500)   LLM calls=12 cache hits=0   notional API-equivalent cost $1.19
+rows = truth, cols = prediction
+                        mnist        kmnist    PARSE_FAIL
+mnist                       5             0             0
+kmnist                      4             1             0
+logs: results/a1_claude/lenet_claude-cli_opus_1796277454
+[1/10] kmnist_0.npz             truth=kmnist         pred=mnist          conf=0.55  (~12267 tok)
+[2/10] kmnist_1.npz             truth=kmnist         pred=mnist          conf=0.55  (~12280 tok)
+[3/10] kmnist_2.npz             truth=kmnist         pred=kmnist         conf=0.55  (~12266 tok)
+[4/10] kmnist_3.npz             truth=kmnist         pred=mnist          conf=0.55  (~12270 tok)
+[5/10] kmnist_4.npz             truth=kmnist         pred=kmnist         conf=0.6  (~12298 tok)
+[6/10] mnist_0.npz              truth=mnist          pred=mnist          conf=0.65  (~12285 tok)
+[7/10] mnist_1.npz              truth=mnist          pred=kmnist         conf=0.55  (~12286 tok)
+[8/10] mnist_2.npz              truth=mnist          pred=kmnist         conf=0.55  (~12279 tok)
+[9/10] mnist_3.npz              truth=mnist          pred=kmnist         conf=0.55  (~12251 tok)
+[10/10] mnist_4.npz              truth=mnist          pred=kmnist         conf=0.55  (~12278 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=10 skipped=0  control=tensor  options=shown
+accuracy 0.300 (3/10, 95% CI 0.11-0.60)   (chance = 0.500)   LLM calls=10 cache hits=0   notional API-equivalent cost $1.11
+rows = truth, cols = prediction
+                        mnist        kmnist    PARSE_FAIL
+mnist                       1             4             0
+kmnist                      3             2             0
+logs: results/a1_claude/lenet_SHUFFLED_claude-cli_opus_1796277928

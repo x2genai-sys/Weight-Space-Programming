@@ -1,0 +1,26 @@
+  [llm] slow claude call: 254s
+[1/15] fashion-mnist_0.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.65  (~14593 tok)
+[2/15] fashion-mnist_1.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.5  (~14582 tok)
+[3/15] fashion-mnist_2.npz      truth=fashion-mnist  pred=mnist          conf=0.45  (~14546 tok)
+[4/15] fashion-mnist_3.npz      truth=fashion-mnist  pred=mnist          conf=0.6  (~14557 tok)
+[5/15] fashion-mnist_4.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.8  (~14573 tok)
+[6/15] kmnist_0.npz             truth=kmnist         pred=mnist          conf=0.45  (~14576 tok)
+[7/15] kmnist_1.npz             truth=kmnist         pred=mnist          conf=0.45  (~14605 tok)
+[8/15] kmnist_2.npz             truth=kmnist         pred=mnist          conf=0.5  (~14572 tok)
+[9/15] kmnist_3.npz             truth=kmnist         pred=mnist          conf=0.45  (~14557 tok)
+[10/15] kmnist_4.npz             truth=kmnist         pred=fashion-mnist  conf=0.45  (~14579 tok)
+[11/15] mnist_0.npz              truth=mnist          pred=mnist          conf=0.6  (~14612 tok)
+[12/15] mnist_1.npz              truth=mnist          pred=fashion-mnist  conf=0.4  (~14613 tok)
+[13/15] mnist_2.npz              truth=mnist          pred=mnist          conf=0.5  (~14597 tok)
+[14/15] mnist_3.npz              truth=mnist          pred=mnist          conf=0.55  (~14550 tok)
+[15/15] mnist_4.npz              truth=mnist          pred=mnist          conf=0.5  (~14592 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=15 skipped=0  control=none  options=shown
+accuracy 0.467 (7/15, 95% CI 0.25-0.70)   (chance = 0.333)   LLM calls=15 cache hits=0   notional API-equivalent cost $2.04
+rows = truth, cols = prediction
+                        mnist fashion-mnist        kmnist    PARSE_FAIL
+mnist                       4             1             0             0
+fashion-mnist               2             3             0             0
+kmnist                      4             1             0             0
+logs: results/a1_claude/lenet_claude-cli_opus_1796274500

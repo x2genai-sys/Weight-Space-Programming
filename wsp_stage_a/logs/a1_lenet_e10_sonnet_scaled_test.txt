@@ -1,0 +1,13 @@
+[1/3] fashion-mnist_0.npz      truth=fashion-mnist  pred=mnist          conf=0.45  (~12362 tok)
+[2/3] kmnist_0.npz             truth=kmnist         pred=fashion-mnist  conf=0.45  (~12349 tok)
+[3/3] mnist_0.npz              truth=mnist          pred=mnist          conf=0.4  (~12366 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=sonnet nets=3 skipped=0  control=none  options=shown
+accuracy 0.333 (1/3, 95% CI 0.06-0.79)   (chance = 0.333)   LLM calls=0 cache hits=3
+rows = truth, cols = prediction
+                        mnist fashion-mnist        kmnist    PARSE_FAIL
+mnist                       1             0             0             0
+fashion-mnist               1             0             0             0
+kmnist                      0             1             0             0
+logs: results/a1_claude/lenet_claude-cli_sonnet_1796273928

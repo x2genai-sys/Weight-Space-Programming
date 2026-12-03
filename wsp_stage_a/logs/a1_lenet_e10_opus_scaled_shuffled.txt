@@ -1,0 +1,25 @@
+[1/15] fashion-mnist_0.npz      truth=fashion-mnist  pred=mnist          conf=0.4  (~12362 tok)
+[2/15] fashion-mnist_1.npz      truth=fashion-mnist  pred=fashion-mnist  conf=0.4  (~12365 tok)
+[3/15] fashion-mnist_2.npz      truth=fashion-mnist  pred=kmnist         conf=0.4  (~12343 tok)
+[4/15] fashion-mnist_3.npz      truth=fashion-mnist  pred=mnist          conf=0.4  (~12346 tok)
+[5/15] fashion-mnist_4.npz      truth=fashion-mnist  pred=mnist          conf=0.45  (~12347 tok)
+[6/15] kmnist_0.npz             truth=kmnist         pred=kmnist         conf=0.4  (~12349 tok)
+[7/15] kmnist_1.npz             truth=kmnist         pred=kmnist         conf=0.4  (~12362 tok)
+[8/15] kmnist_2.npz             truth=kmnist         pred=mnist          conf=0.45  (~12348 tok)
+[9/15] kmnist_3.npz             truth=kmnist         pred=mnist          conf=0.4  (~12352 tok)
+[10/15] kmnist_4.npz             truth=kmnist         pred=mnist          conf=0.4  (~12380 tok)
+[11/15] mnist_0.npz              truth=mnist          pred=mnist          conf=0.45  (~12366 tok)
+[12/15] mnist_1.npz              truth=mnist          pred=mnist          conf=0.42  (~12368 tok)
+[13/15] mnist_2.npz              truth=mnist          pred=mnist          conf=0.4  (~12360 tok)
+[14/15] mnist_3.npz              truth=mnist          pred=mnist          conf=0.4  (~12333 tok)
+[15/15] mnist_4.npz              truth=mnist          pred=mnist          conf=0.4  (~12360 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=15 skipped=0  control=tensor  options=shown
+accuracy 0.533 (8/15, 95% CI 0.30-0.75)   (chance = 0.333)   LLM calls=0 cache hits=15
+rows = truth, cols = prediction
+                        mnist fashion-mnist        kmnist    PARSE_FAIL
+mnist                       5             0             0             0
+fashion-mnist               3             1             1             0
+kmnist                      3             0             2             0
+logs: results/a1_claude/lenet_SHUFFLED_claude-cli_opus_1796274496

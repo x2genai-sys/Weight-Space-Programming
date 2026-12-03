@@ -1,0 +1,19 @@
+[1/10] kmnist_0.npz             truth=kmnist         pred=mnist          conf=0.55  (~12267 tok)
+[2/10] kmnist_1.npz             truth=kmnist         pred=mnist          conf=0.6  (~12280 tok)
+[3/10] kmnist_2.npz             truth=kmnist         pred=mnist          conf=0.55  (~12266 tok)
+[4/10] kmnist_3.npz             truth=kmnist         pred=kmnist         conf=0.58  (~12270 tok)
+[5/10] kmnist_4.npz             truth=kmnist         pred=mnist          conf=0.55  (~12298 tok)
+[6/10] mnist_0.npz              truth=mnist          pred=mnist          conf=0.62  (~12285 tok)
+[7/10] mnist_1.npz              truth=mnist          pred=mnist          conf=0.57  (~12286 tok)
+[8/10] mnist_2.npz              truth=mnist          pred=mnist          conf=0.55  (~12279 tok)
+[9/10] mnist_3.npz              truth=mnist          pred=mnist          conf=0.57  (~12251 tok)
+[10/10] mnist_4.npz              truth=mnist          pred=mnist          conf=0.6  (~12278 tok)
+
+=== A1 summary ===
+suite=lenet provider=claude-cli model=opus nets=10 skipped=0  control=none  options=shown
+accuracy 0.600 (6/10, 95% CI 0.31-0.83)   (chance = 0.500)   LLM calls=0 cache hits=10
+rows = truth, cols = prediction
+                        mnist        kmnist    PARSE_FAIL
+mnist                       5             0             0
+kmnist                      4             1             0
+logs: results/a1_claude/lenet_claude-cli_opus_1796279082

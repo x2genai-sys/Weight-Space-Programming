@@ -1,52 +1,30 @@
 
 ## sine2d
   sine2d trial 0 round 1: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
-  sine2d trial 0 round 2: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 0 round 3: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 0 round 4: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 0 round 5: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 0 round 6: ERROR no parseable JSON object found (None)  (best 0.998)
+  sine2d trial 0 round 2: BLOCKED by a safety classifier; not scored, trial stopped
   sine2d trial 1 round 1: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
-  sine2d trial 1 round 2: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 1 round 3: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 1 round 4: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 1 round 5: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 1 round 6: ERROR no parseable JSON object found (None)  (best 0.998)
+  sine2d trial 1 round 2: BLOCKED by a safety classifier; not scored, trial stopped
   sine2d trial 2 round 1: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
-  sine2d trial 2 round 2: ERROR no parseable JSON object found (None)  (best 0.998)
-  sine2d trial 2 round 3: ERROR no parseable JSON object found (None)  (best 0.998)
-Traceback (most recent call last):
-  File "<frozen runpy>", line 203, in _run_module_as_main
-  File "<frozen runpy>", line 88, in _run_code
-  File "/home/test/WSProgramming/wsp_stage_a/wsp/run_a2.py", line 110, in <module>
-    main()
-    ~~~~^^
-  File "/home/test/WSProgramming/wsp_stage_a/wsp/run_a2.py", line 78, in main
-    c, recs = run_trial(llm, task, a.rounds, a.temperature, t)
-              ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/test/WSProgramming/wsp_stage_a/wsp/run_a2.py", line 32, in run_trial
-    text = llm.complete(prompt, temperature=temperature, sample_idx=trial * 100 + r)
-  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 120, in complete
-    text = self._with_retries(prompt, system, temperature)
-  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 159, in _with_retries
-    return self._call(prompt, system, temperature)
-           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 178, in _call
-    return self._call_claude_cli(prompt)
-           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
-  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 215, in _call_claude_cli
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                         cwd=d, env=env, start_new_session=True)
-  File "/home/test/miniconda3/lib/python3.14/subprocess.py", line 1039, in __init__
-    self._execute_child(args, executable, preexec_fn, close_fds,
-    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-                        pass_fds, cwd, env,
-                        ^^^^^^^^^^^^^^^^^^^
-    ...<5 lines>...
-                        gid, gids, uid, umask,
-                        ^^^^^^^^^^^^^^^^^^^^^^
-                        start_new_session, process_group)
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/test/miniconda3/lib/python3.14/subprocess.py", line 1990, in _execute_child
-    raise child_exception_type(errno_num, err_msg, err_filename)
-FileNotFoundError: [Errno 2] No such file or directory: 'claude'
+  sine2d trial 2 round 2: BLOCKED by a safety classifier; not scored, trial stopped
+
+## sine2d_small
+  sine2d_small trial 0 round 1: balanced accuracy 0.965 (TPR 0.96, TNR 0.97) on 4000 points  (best 0.965)
+  sine2d_small trial 0 round 2: balanced accuracy 0.979 (TPR 0.98, TNR 0.98) on 4000 points  (best 0.979)
+  sine2d_small trial 0 round 3: BLOCKED by a safety classifier; not scored, trial stopped
+  sine2d_small trial 1 round 1: balanced accuracy 0.973 (TPR 0.97, TNR 0.97) on 4000 points  (best 0.973)
+  sine2d_small trial 1 round 2: ERROR no parseable JSON object found (None)  (best 0.973)
+  sine2d_small trial 1 round 3: BLOCKED by a safety classifier; not scored, trial stopped
+  sine2d_small trial 2 round 1: balanced accuracy 0.975 (TPR 0.98, TNR 0.97) on 4000 points  (best 0.975)
+  sine2d_small trial 2 round 2: BLOCKED by a safety classifier; not scored, trial stopped
+
+## spiral2d
+  spiral2d trial 0 round 1: BLOCKED by a safety classifier; not scored, trial stopped
+  spiral2d trial 1 round 1: BLOCKED by a safety classifier; not scored, trial stopped
+  spiral2d trial 2 round 1: BLOCKED by a safety classifier; not scored, trial stopped
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials) ===
+provider=claude-cli model=sonnet  LLM calls=5 cache hits=12  notional API-equivalent cost $0.22
+sine2d     by round: 1.00 -> BLOCKED -> BLOCKED -> BLOCKED -> BLOCKED -> BLOCKED  [3/3 trials blocked; scored per round: [3, 0, 0, 0, 0, 0]]   | random nets: mean 0.54, max 0.89, gradient-trained 0.99
+sine2d_small by round: 0.97 -> 0.98 -> BLOCKED -> BLOCKED -> BLOCKED -> BLOCKED  [3/3 trials blocked; scored per round: [3, 2, 0, 0, 0, 0]]   | random nets: mean 0.52, max 0.84, gradient-trained 0.98
+spiral2d   by round: BLOCKED -> BLOCKED -> BLOCKED -> BLOCKED -> BLOCKED -> BLOCKED  [3/3 trials blocked; scored per round: [0, 0, 0, 0, 0, 0]]   | random nets: mean 0.51, max 0.57, gradient-trained 0.98
+logs: results/a2_claude/claude-cli_sonnet_1796363544

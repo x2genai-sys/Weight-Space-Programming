@@ -267,7 +267,8 @@ class LLM:
         except json.JSONDecodeError:
             return out  # plain-text fallback
         result = obj.get("result", "") or ""
-        blocked = obj.get("stop_reason") == "refusal" or bool(_BLOCKED_REPLY.match(str(result)))
+        # safety_stops > 0: a response was stopped and the CLI continued once. Whatever came after (even weights) is not a result.
+        blocked = bool(obj.get("safety_stops")) or obj.get("stop_reason") == "refusal" or bool(_BLOCKED_REPLY.match(str(result)))
         if obj.get("is_error") and not blocked:
             raise RuntimeError(f"claude reported an error: {str(obj.get('result'))[:400]}")
         self.notional_cost += float(obj.get("total_cost_usd") or 0.0)

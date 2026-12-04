@@ -1,7 +1,9 @@
 import glob, json, os, sys, tempfile, unittest
+from unittest import mock
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from wsp import write_lenet as lenet
 from wsp.llm import LLM, Blocked
 from wsp.run_a2 import round_stats, run_trial
 from wsp.serialize import state_to_text, extract_json, parse_written_weights, approx_tokens, n_params
@@ -61,10 +63,44 @@ class T(unittest.TestCase):
             with self.assertRaises(Blocked):
                 llm.complete(recs[0]["prompt"], temperature=0.7, sample_idx=1)
 
+    def test_reply_after_safety_stop_is_blocked(self):  # the CLI continued and sent weights: still not a result
+        with tempfile.TemporaryDirectory() as d:
+            fake = os.path.join(d, "claude")
+            out = json.dumps(dict(result=mock_write("TASK: xor2d"), stop_reason="end_turn", safety_stops=1))
+            with open(os.path.join(d, "out.json"), "w") as fh:
+                fh.write(out)
+            with open(fake, "w") as fh:
+                fh.write(f"#!/bin/sh\ncat >/dev/null\ncat {d}/out.json\n")
+            os.chmod(fake, 0o755)
+            llm = LLM("claude-cli", "sonnet", rpm=0, cache_dir=os.path.join(d, "cache"), claude_bin=fake)
+            for _ in range(2):  # live call, then from the cache
+                with self.assertRaises(Blocked):
+                    llm.complete("p")
+
     def test_round_stats_skips_blocked(self):
         nan = float("nan")
         self.assertEqual(round_stats([[0.5, 0.7], [0.9, nan]]), ([0.7, 0.7], [2, 1]))
         self.assertEqual(round_stats([[nan], [nan]]), ([None], [0]))
+
+    def test_lenet_write_roundtrip(self):
+        st = lenet.init_state(np.random.default_rng(0))
+        self.assertEqual(n_params(st), 2202)
+        back, err = lenet.parse("```json\n" + lenet.compact_json(st, 4) + "\n```")
+        self.assertIsNone(err)
+        for k in st:
+            np.testing.assert_allclose(back[k], np.round(st[k], 4))
+        self.assertNotIn("step by step", lenet.base_prompt("lenet_mnist").lower())
+
+    def test_lenet_best_is_chosen_on_feedback_not_test(self):
+        scores = iter([(0.3, "d", 0.2), (0.2, "d", 0.9)])
+        reply = mock_write("TASK: xor2d")
+        llm = mock.Mock()
+        llm.complete.return_value = reply
+        state = lenet.init_state(np.random.default_rng(0))
+        with mock.patch.object(lenet, "parse", return_value=(state, None)), \
+                mock.patch.object(lenet, "evaluate", side_effect=lambda *a: next(scores)):
+            curve, _ = run_trial(llm, "lenet_mnist", 2, 0.7, 0)
+        self.assertEqual(curve, [0.2, 0.2])
 
     def test_lenet_text_size(self):  # conv kernel formatting + token budget sanity
         rng = np.random.default_rng(0)

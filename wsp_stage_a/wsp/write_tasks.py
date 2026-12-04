@@ -60,6 +60,11 @@ def spec(task: str) -> Dict[str, Tuple[int, ...]]:
     return mlp_spec(TASKS[task]["layers"])
 
 
+# 2 (2026-12-04): no longer asks for written-out reasoning, which drew `reasoning_extraction` refusals. Results from
+# different versions are different experiments; do not mix them.
+PROMPT_VERSION = 2
+
+
 def base_prompt(task: str) -> str:
     layers = TASKS[task]["layers"]
     sp = spec(task)
@@ -74,7 +79,7 @@ def base_prompt(task: str) -> str:
         f"Architecture: fully connected, layer sizes {layers}, ReLU after every hidden layer, linear output. "
         "Computation: h = relu(W1 @ x + b1); ...; out = Wn @ h + bn.\n"
         f"Tensors:\n{shapes}\n\n"
-        "Reason step by step first, then finish with exactly ONE ```json code block of the form\n"
+        "Reply with a design summary of at most two sentences, then exactly ONE ```json code block of the form\n"
         f"{skeleton}\n"
         "with every tensor fully written out as numbers (no ellipses, no code)."
     )
@@ -93,8 +98,7 @@ def feedback_section(history: list) -> str:
         body = h["json"] if h["json"] else "(no valid weights)"
         parts.append(f"--- attempt {i + 1}{' [best so far]' if i == best else ''}: {res}\n```json\n{body}\n```")
     parts.append(
-        "Diagnose why the best attempt scores as it does, then write a complete improved weight set "
-        "(same format: reasoning, then ONE json block)."
+        "Write a complete improved weight set (same format: a summary of at most two sentences, then ONE json block)."
     )
     return "\n".join(parts)
 

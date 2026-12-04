@@ -90,7 +90,7 @@ For multi-round A2 (`--rounds > 1`) each re-run advances every trial by one roun
 * The paper's networks, prompts and answer keys are public (CC BY 4.0), so newer models may have seen them. Prefer
   your own freshly trained nets, and keep the shuffled-weights control in mind (Turing Institute note).
 
-## Status and next steps (Claude only, as of 2026-12-03)
+## Status and next steps (Claude only, as of 2026-12-04)
 
 Scope for now: Claude models via `claude-cli` (sonnet, opus). Gemini and local Qwen were only used for early plumbing
 checks (Qwen3-Coder-30B: A1 near chance at 25-33%; see `results/analysis/circle2d_experiment_summary.md` for its A2 circle runs).
@@ -221,6 +221,55 @@ in step 15, longer training did not make the datasets easier to tell apart from 
   **these three tasks cannot separate the models or show a benefit from feedback.** Harder tasks are needed (Stage B).
 * The mock oracle (`results/a2_mock`) reproduces XOR 1.00 and CartPole 1.00, so the scorer is wired correctly.
 
+### A2 write, harder 2D tasks (run 2026-12-04; balanced accuracy, 0.5 = constant predictor)
+
+Reference points for the same architectures:
+
+| | sine2d (2-12-1) | sine2d_small (2-4-1) | spiral2d (2-16-16-1) |
+|---|---:|---:|---:|
+| random nets, mean / max of 20 | 0.54 / 0.89 | 0.52 / 0.84 | 0.51 / 0.57 |
+| gradient-trained | 0.99 | 0.98 | 0.98 |
+
+**Prompt v1** ("Reason step by step first"; `results/a2_claude`), zero-shot:
+
+| Model | sine2d | sine2d_small | spiral2d |
+|---|---:|---:|---:|
+| sonnet | 0.998 (3 trials) | 0.971 (3 trials) | refused, 3 of 3 |
+| opus | 0.992 (3 trials) | 0.960 (3 trials) | 0.935 (2 trials; run interrupted) |
+
+* No sonnet v1 feedback result exists: in the 6-round run every round-2 call on `sine2d` and `sine2d_small` was refused. In two
+  `sine2d_small` trials Claude Code continued after the refusal; `claude-cli_sonnet_1796363544` recorded those continuations as a
+  score and as an invalid reply, and they must not be used.
+* The refusals carried the category `reasoning_extraction` in the session transcripts. Anthropic documents it as a request to
+  reproduce the model's internal reasoning in the reply; that our "reason step by step" wording caused them is an inference.
+* Opus v1 feedback runs were stopped before any round 2 finished.
+* Older summaries showing sonnet `spiral2d` as 0.00 were refusals, not scores.
+
+**Prompt v2** (summary of at most two sentences, then weights; `results/a2_claude_p2`). Pilot only: sonnet, **1 trial**, 2 rounds,
+6 calls, $0.26 notional, no refusals.
+
+| Task | Round 1 (zero-shot) | Round 2 (one round of feedback) |
+|---|---:|---:|
+| sine2d | 0.998 | 0.999 |
+| sine2d_small | 0.962 | 0.975 |
+| spiral2d | 0.670 | 0.945 |
+
+* Sonnet hand-writes both sine nets close to the gradient-trained reference without feedback.
+* `spiral2d` is the one task here where feedback made a large difference (0.67 to 0.95). It is a single trial, so treat it as a lead,
+  not an estimate.
+* The full v2 runs (3 trials, 6 rounds, both models) were not run. v1 and v2 numbers come from different prompts: do not pool them.
+
+### A2 write, LeNet (implemented 2026-12-04, not yet run with Claude)
+
+Tasks `lenet_mnist`, `lenet_fashion`, `lenet_kmnist`: write all 2,202 weights of the tiny CNN used in A1. Feedback and choice of the
+best attempt use 2,000 fixed training images; the reported score is accuracy on the 10,000 test images.
+
+| Reference (test accuracy) | mnist | fashion | kmnist |
+|---|---:|---:|---:|
+| random nets, mean / max of 20 | 0.11 / 0.19 | 0.12 / 0.20 | 0.09 / 0.14 |
+| gradient-trained, 10 epochs (`nets_lenet_e10`, mean of 5) | 0.98 | 0.86 | 0.85 |
+| sonnet / opus | not run | not run | not run |
+
 ### Caveats on the results so far
 * The sonnet shuffle control on 2D is not clean; report the drop, not the raw number. The opus control is clean.
 * Only one sample per net (cache makes reruns identical; no temperature control through the CLI), so no variance estimate.
@@ -230,7 +279,8 @@ in step 15, longer training did not make the datasets easier to tell apart from 
 
 ### Not done yet
 1. **Label-permutation control** for LeNet (Ahmed): train nets whose class order is permuted. Needs `--label-perm` in `wsp/make_lenet.py`.
-2. **A2 on harder tasks**: implemented (`sine2d`, `sine2d_small`, `spiral2d`; commands in `commands.md`, section "Then A2"), not yet run with Claude.
+2. **A2 on harder 2D tasks, full v2 runs** (3 trials, 6 rounds, both models): only the sonnet 1-trial pilot exists.
+   **A2 LeNet write**: implemented, not yet run (`commands.md`, section "A2 LeNet write").
 3. **Neuron-permutation control** for A1 (not implemented).
 4. **Stage B** (MountainCar fix): no runner yet.
 
@@ -248,8 +298,8 @@ The LeNet dataset-naming task has now failed in five different framings, so more
      the baseline did not move with 10 epochs, so size or architecture is the lever, not epochs.
    * *Break the "mnist" default* by balancing the prompt (answer-order randomisation, or hide the names and ask a descriptive question)
      and by adding the label-permutation control above.
-3. **Run A2 on the new hard tasks** (sine2d, sine2d_small, spiral2d), then MountainCar. This is where the models can still be separated and where
-   feedback rounds should matter, since the current tasks are at the ceiling.
+3. **Run A2 LeNet write** (pilot first), then MountainCar. The full v2 runs of the harder 2D tasks can follow if a variance
+   estimate is needed.
 4. **Neuron-permutation control** for 2D A1 (function-preserving), to show the 2D reading is of function and not of unit order.
 5. **Opus effort setting**: try an effort flag through `--claude-args` on the 2D hidden-options run, where opus and sonnet are close.
 6. Housekeeping: add `.wsp_cache*/`, `__pycache__/`, `*:Zone.Identifier`, `data/`, `debug_run.py`, `test.py` and `temp.txt` to `.gitignore`,

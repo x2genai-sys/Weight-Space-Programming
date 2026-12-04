@@ -1,0 +1,60 @@
+{
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "rounds": 1,
+ "trials": 3,
+ "complete": true,
+ "tasks": {
+  "sine2d": {
+   "mean_best_by_round": [
+    0.9980829195124534
+   ],
+   "scored_trials_by_round": [
+    3
+   ],
+   "per_trial_final": [
+    0.997751079459359,
+    0.9982488395390007,
+    0.9982488395390007
+   ],
+   "blocked_trials": 0,
+   "random_baseline_mean": 0.5362781721329857,
+   "random_baseline_max": 0.8945248641284986,
+   "trained_reference": 0.993757748594409
+  },
+  "sine2d_small": {
+   "mean_best_by_round": [
+    0.9709134526640831
+   ],
+   "scored_trials_by_round": [
+    3
+   ],
+   "per_trial_final": [
+    0.9649812908711402,
+    0.9727573233357976,
+    0.9750017437853117
+   ],
+   "blocked_trials": 0,
+   "random_baseline_mean": 0.5175191297623777,
+   "random_baseline_max": 0.8364859388402615,
+   "trained_reference": 0.9814816250029064
+  },
+  "spiral2d": {
+   "mean_best_by_round": [
+    null
+   ],
+   "scored_trials_by_round": [
+    0
+   ],
+   "per_trial_final": [
+    null,
+    null,
+    null
+   ],
+   "blocked_trials": 3,
+   "random_baseline_mean": 0.5102904161616645,
+   "random_baseline_max": 0.5666657666630667,
+   "trained_reference": 0.9837634350537402
+  }
+ }
+}

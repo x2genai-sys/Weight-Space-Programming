@@ -50,19 +50,24 @@ python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus   --nets nets
 
 ## 4. A2 WRITE: hand-written weights (xor2d, circle2d, cartpole)
 
-Zero-shot (1 round, no feedback), then with a feedback budget of 4 rounds. 3 trials per task.
+**Prompt v2 (2026-12-04).** The A2 prompts no longer ask for written-out reasoning (see "Blocked replies" below). Results from
+the old prompt (`results/a2_claude`, `logs/a2_*.txt`) are a different experiment: keep them, label them "prompt v1", and do not
+put them in the same table as v2. New runs go to `results/a2_claude_p2` and `logs/a2p2_*`.
+
+Zero-shot (1 round, no feedback), then with a feedback budget of 4 rounds. 3 trials per task. Needed if these tasks share a
+table with the harder ones.
 
 ```bash
-python -m wsp.run_a2 --provider claude-cli --model sonnet --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_sonnet_r1.txt
-python -m wsp.run_a2 --provider claude-cli --model opus   --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_opus_r1.txt
-python -m wsp.run_a2 --provider claude-cli --model sonnet --rounds 4 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_sonnet_r4.txt
-python -m wsp.run_a2 --provider claude-cli --model opus   --rounds 4 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_opus_r4.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks xor2d circle2d cartpole --rounds 1 --trials 3 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_sonnet_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks xor2d circle2d cartpole --rounds 1 --trials 3 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_opus_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks xor2d circle2d cartpole --rounds 4 --trials 3 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_sonnet_r4.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks xor2d circle2d cartpole --rounds 4 --trials 3 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_opus_r4.txt
 ```
 
 Reference point (no LLM): the mock oracles score 1.00 on xor2d and cartpole, which shows the scorer is wired correctly.
 
 ```bash
-python -m wsp.run_a2 --provider mock --rounds 1 --trials 1 --out results/a2_mock
+python -m wsp.run_a2 --provider mock --tasks xor2d cartpole --rounds 1 --trials 1 --out results/a2_mock
 ```
 
 ## 5. Optional: LeNet suite (MNIST / FashionMNIST / KMNIST, chance = 33%)
@@ -79,7 +84,7 @@ python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets n
 
 ```bash
 grep -h -E "^suite=|^accuracy" logs/a1_*.txt
-grep -h -A4 "A2 summary" logs/a2_*.txt
+grep -h -A7 "A2 summary" logs/a2p2_*.txt
 ```
 
 ## Notes
@@ -134,6 +139,9 @@ Look at the `PARSE_FAIL` column in the confusion table: a high count means the a
 aliases, not that the model was wrong. Check a few replies in `results/a1_claude/<run>/records.jsonl` before trusting a low number.
 
 ## Step 3: A2 write (never run with Claude; the main missing piece)
+
+> **Historical (prompt v1). Do not re-run from here:** the same commands now send prompt v2. Use section 4 and
+> "Then A2: harder write tasks" instead.
 
 Do a single cheap trial first to confirm it works end to end, then the full runs. Order: zero-shot, then 4 feedback rounds.
 
@@ -250,6 +258,9 @@ python -m wsp.run_a1 --suite lenet --provider claude-cli --model sonnet --nets n
 ```
 
 ## Step 12: A2 opus with feedback (the last missing A2 run)
+
+> **Historical (prompt v1). Do not re-run from here:** the same commands now send prompt v2. Use section 4 and
+> "Then A2: harder write tasks" instead.
 
 Expect about 1.00 everywhere, since the tasks are at the ceiling. It is cheap, so it completes the table.
 
@@ -455,6 +466,9 @@ five framings have already come out at chance.
 
 ## Then A2: harder write tasks (implemented 2026-12-03)
 
+> **Status 2026-12-04:** closed after the sonnet v2 pilot (results in `README_stage_a.md`). The full runs below are optional.
+> Next: "A2 LeNet write".
+
 xor2d, circle2d and cartpole all score ~1.00 zero-shot for sonnet and opus, so they cannot separate models or show a benefit from
 feedback. Three harder tasks are now in `TASKS` (`wsp/write_tasks.py`):
 
@@ -473,48 +487,114 @@ Check the plumbing for free first (no LLM; expect xor2d / cartpole 1.00, the new
 python -m wsp.run_a2 --provider mock --tasks xor2d sine2d sine2d_small spiral2d --rounds 1 --trials 1 --out results/a2_mock
 ```
 
-Then zero-shot first, then 6 feedback rounds, to separate "can write it" from "can improve it". The harness was changed on
-2026-12-04 (blocked replies, saving after every round), so follow the order below. Run one command at a time.
+Then zero-shot first, then 6 feedback rounds, to separate "can write it" from "can improve it". Use prompt v2 (see step 4).
+Run one command at a time.
 
 ```bash
 export DISABLE_AUTOUPDATER=1                    # an update mid-run can make `claude` disappear (FileNotFoundError)
 python -m unittest discover -s tests            # expect: OK
 ```
 
-The 1-trial sonnet test (`logs/a2_hard_sonnet_test.txt`) is already done; skip it. Run these four. Finished calls come from
-`.wsp_cache`, so only the missing ones are sent. `tee` overwrites the earlier logs, including the ones that ended in a traceback.
+Pilot first (sonnet, 1 trial, 2 rounds, so it includes one feedback prompt). Check for `BLOCKED` before spending more:
 
 ```bash
-python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_sonnet_r1.txt
-python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_sonnet_r6.txt
-python -m wsp.run_a2 --provider claude-cli --model opus   --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_opus_r1.txt
-python -m wsp.run_a2 --provider claude-cli --model opus   --tasks sine2d sine2d_small spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_opus_r6.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 2 --trials 1 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_hard_sonnet_pilot.txt
 ```
 
-Collect: `grep -h -A7 "A2 summary" logs/a2_hard_*.txt`. The `--rounds 6` run reuses the round-1 replies from the cache, so it only
-pays for rounds 2-6. Read: a gap between round 1 and round 6 is the benefit of feedback; a gap between sonnet and opus is a model
-difference (trial-to-trial spread with 3 trials is large, so look at `per_trial_final` in `summary.json`, not just the mean).
+Then the full runs:
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 3 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_hard_sonnet_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 6 --trials 3 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_hard_sonnet_r6.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 3 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_hard_opus_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks sine2d sine2d_small spiral2d --rounds 6 --trials 3 --out results/a2_claude_p2 2>&1 | tee logs/a2p2_hard_opus_r6.txt
+```
+
+Collect: `grep -h -A7 "A2 summary" logs/a2p2_hard_*.txt`. The `--rounds 6` run reuses the round-1 replies from the cache, so it
+only pays for rounds 2-6. Read: a gap between round 1 and round 6 is the benefit of feedback; a gap between sonnet and opus is a
+model difference (trial-to-trial spread with 3 trials is large, so look at `per_trial_final` in `summary.json`, not just the mean).
 
 ### Blocked replies
 
-Some replies are stopped by a safety classifier and contain no weights (seen with sonnet on `spiral2d` round 1 and on `sine2d`
-feedback rounds). The harness handles them like this:
+With prompt v1, sonnet replies were refused with category `reasoning_extraction` (seen in the Claude Code session transcripts:
+`spiral2d` round 1, and `sine2d` / `sine2d_small` feedback rounds). Anthropic documents this category as a request to reproduce
+the model's internal reasoning in the reply. v1 said "Reason step by step first" and, in feedback rounds, asked for a diagnosis;
+that this caused the refusals is an inference. v2 asks only for a summary of at most two sentences plus the weights. The model
+can still think before replying. Whether v2 avoids the refusals is untested until the pilot, and scores may differ from v1.
 
-* The round prints `BLOCKED`, is not scored, and the trial stops there.
+How the harness handles a refusal:
+
+* The round prints `BLOCKED`, is not scored, and the trial stops there. This includes any reply Claude Code produced by
+  continuing after a stopped response (`safety_stops` > 0), even one that contains weights.
 * Means use only the trials not blocked by that round. The summary line and `summary.json` (`scored_trials_by_round`,
-  `blocked_trials`) show how many that is. Compare rounds or models only with those counts beside the numbers: if some trials
-  are blocked, the mean is over a different set of trials. `per_trial_final` is `null` for a blocked trial.
-* The block is remembered in `.wsp_cache`, including ones cached before this change, so a re-run does not send that prompt again.
-* `records.jsonl` has `status: "blocked"`, the reply and, for new blocks, the raw CLI metadata. A1 runs list theirs in
-  `blocked.jsonl` and leave them out of the accuracy.
-* If you think a block is a false positive, report it with `/feedback` in Claude Code, with the prompt from `records.jsonl`.
-  Report blocked cells as "blocked" in the write-up; do not reword prompts to get past the classifier.
+  `blocked_trials`) show how many that is. Keep those counts beside the numbers. `per_trial_final` is `null` for a blocked trial.
+* The block is remembered in `.wsp_cache`, so a re-run does not send that prompt again.
+* `records.jsonl` has `status: "blocked"`, the reply and the raw CLI metadata (replies cached before 2026-12-04 may lack it).
+  A1 runs list theirs in `blocked.jsonl` and leave them out of the accuracy.
+* If v2 is still blocked, report those cells as "blocked" and send `/feedback` in Claude Code with the prompt from
+  `records.jsonl`. Do not keep rewording prompts until one gets through.
 
-Do not use the earlier `results/a2_claude` summaries that show `spiral2d` as 0.00: those were blocked replies.
-`records.jsonl` is now written after every round; a run that crashed keeps it, with `summary.json` marked `"complete": false`
-(absent if no task had finished).
+Old v1 results that are wrong: summaries showing `spiral2d` as 0.00 were refusals, and `claude-cli_sonnet_1796363544` scored
+a `sine2d_small` round-2 reply that came after a refusal (trial 0) and counted another as invalid (trial 1).
 
 Still to add later: MountainCar for Stage B (needs a new `_eval_mountaincar` beside `_eval_cartpole` and a "fix this failing policy" prompt).
+
+---
+
+## A2 LeNet write (implemented 2026-12-04, run this next)
+
+The model writes all 2,202 weights of the tiny CNN by hand (`wsp/write_lenet.py`). `fc.weight` is written as
+`[10 classes][8 channels][16 positions]` and reshaped to 10x128, which is easier to count.
+
+* **Two image sets.** The model sees accuracy, prediction counts and per-class recall on 2,000 fixed *training* images; that also
+  picks the best attempt. The printed score and the summary are **test** accuracy of that attempt, so the curve can go down.
+* **Feedback prompts** carry every attempt's score but only the best attempt's weights.
+* **Needs** torch + torchvision (installed) and `data/`. Chance is 10%. Trained nets in `nets_lenet_e10`: 0.98 / 0.86 / 0.85.
+* **Size.** A reply is roughly 11k tokens of weights before any thinking, so calls are slower and costlier than the 2D ones.
+
+Free check first (the mock replies with a trained net, so expect about 0.98 / 0.85 / 0.85):
+
+```bash
+export DISABLE_AUTOUPDATER=1
+python -m unittest discover -s tests            # expect: OK
+python -m wsp.run_a2 --provider mock --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 1 --trials 1 --out results/a2_mock
+```
+
+Pilot: one call, one dataset. Continue only if it prints accuracies (not `ERROR` or `BLOCKED`):
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist --rounds 1 --trials 1 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_sonnet_pilot.txt
+```
+
+Zero-shot, all three datasets, one command at a time:
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 1 --trials 3 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_sonnet_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 1 --trials 3 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_opus_r1.txt
+```
+
+Then feedback (round 1 comes from the cache). Run if the zero-shot replies parse:
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 4 --trials 3 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_sonnet_r4.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 4 --trials 3 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_opus_r4.txt
+```
+
+Read the responses and collect:
+
+```bash
+grep -h -A7 "A2 summary" logs/a2lenet_*.txt
+python - <<'PY'
+import glob, json
+for f in sorted(glob.glob("results/a2_lenet/*/records.jsonl")):
+    for r in map(json.loads, open(f)):
+        print(f.split("/")[2], r["task"], r["trial"], r["round"], r["status"], r.get("test_score"), "|", r["response"].split("```")[0].strip()[:300])
+PY
+```
+
+What to look for: compare with random nets (about 0.10, max 0.20) before calling anything a success; check the prediction counts
+for a net that answers one class; and read the summaries and the `fc.weight` values for templates versus filler.
+If a call fails on an output-length limit or replies are cut off (`no parseable JSON`), stop and keep the log.
 
 ---
 

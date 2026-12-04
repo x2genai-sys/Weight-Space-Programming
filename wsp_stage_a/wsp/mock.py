@@ -11,6 +11,8 @@ import re
 
 import numpy as np
 
+from . import write_lenet as lenet
+from .make_nets import load_net
 from .nets import init_mlp
 from .write_tasks import TASKS, compact_json
 
@@ -38,4 +40,8 @@ def oracle_state(task: str):
 def mock_write(prompt: str) -> str:
     m = re.search(r"TASK:\s*(\w+)", prompt)
     task = m.group(1) if m else "xor2d"
+    if task in lenet.LENET_TASKS:  # a trained net if one is on disk (checks format and scorer end to end), else random
+        files = lenet.reference_files(task)
+        state = load_net(files[0])[0] if files else lenet.init_state(np.random.default_rng(0))
+        return f"(mock)\n```json\n{lenet.compact_json(state, 3)}\n```"
     return f"(mock oracle)\n```json\n{compact_json(oracle_state(task))}\n```"

@@ -1,0 +1,22 @@
+
+## sine2d
+  sine2d trial 0 round 1: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  sine2d trial 1 round 1: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  sine2d trial 2 round 1: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+
+## sine2d_small
+  sine2d_small trial 0 round 1: balanced accuracy 0.965 (TPR 0.96, TNR 0.97) on 4000 points  (best 0.965)
+  sine2d_small trial 1 round 1: balanced accuracy 0.973 (TPR 0.97, TNR 0.97) on 4000 points  (best 0.973)
+  sine2d_small trial 2 round 1: balanced accuracy 0.975 (TPR 0.98, TNR 0.97) on 4000 points  (best 0.975)
+
+## spiral2d
+  spiral2d trial 0 round 1: ERROR no parseable JSON object found (None)  (best 0.000)
+  spiral2d trial 1 round 1: ERROR no parseable JSON object found (None)  (best 0.000)
+  spiral2d trial 2 round 1: ERROR no parseable JSON object found (None)  (best 0.000)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials) ===
+provider=claude-cli model=sonnet  LLM calls=0 cache hits=9
+sine2d     by round: 1.00   | random nets: mean 0.54, max 0.89, gradient-trained 0.99
+sine2d_small by round: 0.97   | random nets: mean 0.52, max 0.84, gradient-trained 0.98
+spiral2d   by round: 0.00   | random nets: mean 0.51, max 0.57, gradient-trained 0.98
+logs: results/a2_claude/claude-cli_sonnet_1796361296

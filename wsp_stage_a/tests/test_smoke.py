@@ -1,7 +1,9 @@
-import os, sys, unittest
+import glob, json, os, sys, tempfile, unittest
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from wsp.llm import LLM, Blocked
+from wsp.run_a2 import round_stats, run_trial
 from wsp.serialize import state_to_text, extract_json, parse_written_weights, approx_tokens, n_params
 from wsp.nets import mlp_spec, init_mlp
 from wsp.mock import oracle_state, mock_write
@@ -35,6 +37,34 @@ class T(unittest.TestCase):
         for t in TASKS:
             _, err = parse_written_weights(mock_write(f"TASK: {t}"), spec(t))
             self.assertIsNone(err)
+
+    def test_blocked_reply(self):  # raised, remembered, never re-sent, not scored; old plain-text cache entries too
+        reply = "My previous response was stopped by a safety classifier and withheld."
+        with tempfile.TemporaryDirectory() as d:
+            fake, count = os.path.join(d, "claude"), os.path.join(d, "count")
+            with open(fake, "w") as fh:
+                fh.write(f"#!/bin/sh\ncat >/dev/null\necho x >> {count}\necho '{json.dumps(dict(result=reply, session_id='s'))}'\n")
+            os.chmod(fake, 0o755)
+            llm = LLM("claude-cli", "sonnet", rpm=0, cache_dir=os.path.join(d, "cache"), claude_bin=fake)
+            saved = []
+            for _ in range(2):
+                curve, recs = run_trial(llm, "xor2d", 3, 0.7, 0, saved.append)
+                self.assertTrue(np.isnan(curve).all())
+                self.assertEqual([(r["status"], r["score"]) for r in recs], [("blocked", None)])
+                self.assertEqual(recs[0]["meta"]["session_id"], "s")
+            self.assertEqual(len(saved), 2)
+            with open(count) as fh:
+                self.assertEqual(len(fh.readlines()), 1)
+            (entry,) = glob.glob(os.path.join(d, "cache", "*.json"))
+            with open(entry, "w") as fh:
+                json.dump(dict(model="sonnet", text=reply), fh)
+            with self.assertRaises(Blocked):
+                llm.complete(recs[0]["prompt"], temperature=0.7, sample_idx=1)
+
+    def test_round_stats_skips_blocked(self):
+        nan = float("nan")
+        self.assertEqual(round_stats([[0.5, 0.7], [0.9, nan]]), ([0.7, 0.7], [2, 1]))
+        self.assertEqual(round_stats([[nan], [nan]]), ([None], [0]))
 
     def test_lenet_text_size(self):  # conv kernel formatting + token budget sanity
         rng = np.random.default_rng(0)

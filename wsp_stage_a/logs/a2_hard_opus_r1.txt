@@ -1,0 +1,48 @@
+
+## sine2d
+  sine2d trial 0 round 1: balanced accuracy 0.994 (TPR 1.00, TNR 0.99) on 4000 points  (best 0.994)
+  sine2d trial 1 round 1: balanced accuracy 0.989 (TPR 0.99, TNR 0.99) on 4000 points  (best 0.989)
+  sine2d trial 2 round 1: balanced accuracy 0.994 (TPR 1.00, TNR 0.99) on 4000 points  (best 0.994)
+
+## sine2d_small
+  sine2d_small trial 0 round 1: balanced accuracy 0.959 (TPR 0.96, TNR 0.96) on 4000 points  (best 0.959)
+  sine2d_small trial 1 round 1: balanced accuracy 0.960 (TPR 0.96, TNR 0.96) on 4000 points  (best 0.960)
+  sine2d_small trial 2 round 1: balanced accuracy 0.960 (TPR 0.96, TNR 0.96) on 4000 points  (best 0.960)
+
+## spiral2d
+  spiral2d trial 0 round 1: balanced accuracy 0.930 (TPR 0.92, TNR 0.94) on 4000 points  (best 0.930)
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/run_a2.py", line 110, in <module>
+    main()
+    ~~~~^^
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/run_a2.py", line 78, in main
+    c, recs = run_trial(llm, task, a.rounds, a.temperature, t)
+              ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/run_a2.py", line 32, in run_trial
+    text = llm.complete(prompt, temperature=temperature, sample_idx=trial * 100 + r)
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 120, in complete
+    text = self._with_retries(prompt, system, temperature)
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 159, in _with_retries
+    return self._call(prompt, system, temperature)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 178, in _call
+    return self._call_claude_cli(prompt)
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/test/WSProgramming/wsp_stage_a/wsp/llm.py", line 215, in _call_claude_cli
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         cwd=d, env=env, start_new_session=True)
+  File "/home/test/miniconda3/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/test/miniconda3/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: 'claude'

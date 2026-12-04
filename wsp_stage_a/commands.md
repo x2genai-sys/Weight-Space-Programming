@@ -473,19 +473,46 @@ Check the plumbing for free first (no LLM; expect xor2d / cartpole 1.00, the new
 python -m wsp.run_a2 --provider mock --tasks xor2d sine2d sine2d_small spiral2d --rounds 1 --trials 1 --out results/a2_mock
 ```
 
-Then zero-shot first, then 6 feedback rounds, to separate "can write it" from "can improve it". Do a 1-trial test first, one model per sitting:
+Then zero-shot first, then 6 feedback rounds, to separate "can write it" from "can improve it". The harness was changed on
+2026-12-04 (blocked replies, saving after every round), so follow the order below. Run one command at a time.
 
 ```bash
-python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 1 --out results/a2_claude 2>&1 | tee logs/a2_hard_sonnet_test.txt
+export DISABLE_AUTOUPDATER=1                    # an update mid-run can make `claude` disappear (FileNotFoundError)
+python -m unittest discover -s tests            # expect: OK
+```
+
+The 1-trial sonnet test (`logs/a2_hard_sonnet_test.txt`) is already done; skip it. Run these four. Finished calls come from
+`.wsp_cache`, so only the missing ones are sent. `tee` overwrites the earlier logs, including the ones that ended in a traceback.
+
+```bash
 python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_sonnet_r1.txt
 python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks sine2d sine2d_small spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_sonnet_r6.txt
 python -m wsp.run_a2 --provider claude-cli --model opus   --tasks sine2d sine2d_small spiral2d --rounds 1 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_opus_r1.txt
 python -m wsp.run_a2 --provider claude-cli --model opus   --tasks sine2d sine2d_small spiral2d --rounds 6 --trials 3 --out results/a2_claude 2>&1 | tee logs/a2_hard_opus_r6.txt
 ```
 
-Collect: `grep -h -A6 "A2 summary" logs/a2_hard_*.txt`. The `--rounds 6` run reuses the round-1 replies from the cache, so it only
+Collect: `grep -h -A7 "A2 summary" logs/a2_hard_*.txt`. The `--rounds 6` run reuses the round-1 replies from the cache, so it only
 pays for rounds 2-6. Read: a gap between round 1 and round 6 is the benefit of feedback; a gap between sonnet and opus is a model
 difference (trial-to-trial spread with 3 trials is large, so look at `per_trial_final` in `summary.json`, not just the mean).
+
+### Blocked replies
+
+Some replies are stopped by a safety classifier and contain no weights (seen with sonnet on `spiral2d` round 1 and on `sine2d`
+feedback rounds). The harness handles them like this:
+
+* The round prints `BLOCKED`, is not scored, and the trial stops there.
+* Means use only the trials not blocked by that round. The summary line and `summary.json` (`scored_trials_by_round`,
+  `blocked_trials`) show how many that is. Compare rounds or models only with those counts beside the numbers: if some trials
+  are blocked, the mean is over a different set of trials. `per_trial_final` is `null` for a blocked trial.
+* The block is remembered in `.wsp_cache`, including ones cached before this change, so a re-run does not send that prompt again.
+* `records.jsonl` has `status: "blocked"`, the reply and, for new blocks, the raw CLI metadata. A1 runs list theirs in
+  `blocked.jsonl` and leave them out of the accuracy.
+* If you think a block is a false positive, report it with `/feedback` in Claude Code, with the prompt from `records.jsonl`.
+  Report blocked cells as "blocked" in the write-up; do not reword prompts to get past the classifier.
+
+Do not use the earlier `results/a2_claude` summaries that show `spiral2d` as 0.00: those were blocked replies.
+`records.jsonl` is now written after every round; a run that crashed keeps it, with `summary.json` marked `"complete": false`
+(absent if no task had finished).
 
 Still to add later: MountainCar for Stage B (needs a new `_eval_mountaincar` beside `_eval_cartpole` and a "fix this failing policy" prompt).
 

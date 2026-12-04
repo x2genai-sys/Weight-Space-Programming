@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from .llm import MANUAL_HELP, PendingManual, add_llm_args, make_llm
+from .llm import MANUAL_HELP, Blocked, PendingManual, add_llm_args, make_llm
 from .make_nets import load_net
 from .mock import mock_read
 from .serialize import approx_tokens, n_params, state_to_text, tensor_to_text
@@ -186,7 +186,7 @@ def main():
     run_dir = os.path.join(a.out, f"{a.suite}{'_SHUFFLED' if a.shuffle != 'none' else ''}_{a.provider}_{llm.model.replace('/', '_')}_{int(time.time())}")
     os.makedirs(run_dir, exist_ok=True)
     rng = np.random.default_rng(0)
-    records, conf_mat, skipped = [], defaultdict(Counter), 0
+    records, conf_mat, skipped, blocked = [], defaultdict(Counter), 0, []
     for n, f in enumerate(jobs, 1):
         state, meta = load_net(f)
         if a.shuffle == "tensor":
@@ -201,6 +201,10 @@ def main():
         try:
             text = llm.complete(prompt, temperature=a.temperature)
         except PendingManual:
+            continue
+        except Blocked as e:
+            blocked.append(dict(file=os.path.basename(f), truth=meta["label"], prompt=prompt, response=e.text, meta=e.meta))
+            print(f"[{n}/{len(jobs)}] {os.path.basename(f):24s} BLOCKED by a safety classifier; not scored")
             continue
         pick, conf = parse_answer(a.suite, text)
         if a.classes and pick not in a.classes:
@@ -218,10 +222,14 @@ def main():
     with open(os.path.join(run_dir, "records.jsonl"), "w") as fh:
         for r in records:
             fh.write(json.dumps(r) + "\n")
+    if blocked:
+        with open(os.path.join(run_dir, "blocked.jsonl"), "w") as fh:
+            for r in blocked:
+                fh.write(json.dumps(r) + "\n")
     classes = a.classes or SUITES[a.suite]["classes"]
     acc = np.mean([r["correct"] for r in records]) if records else float("nan")
     print("\n=== A1 summary ===")
-    print(f"suite={a.suite} provider={a.provider} model={llm.model} nets={len(records)} skipped={skipped}"
+    print(f"suite={a.suite} provider={a.provider} model={llm.model} nets={len(records)} skipped={skipped} blocked={len(blocked)}"
           f"  control={a.shuffle}  options={'hidden' if a.hidden_options else 'shown'}")
     k = int(sum(r["correct"] for r in records))
     lo, hi = wilson(k, len(records))
@@ -233,7 +241,7 @@ def main():
     for t in classes:
         print(f"{t:15s}" + "".join(f"{conf_mat[t][c]:14d}" for c in cols))
     with open(os.path.join(run_dir, "summary.json"), "w") as fh:
-        json.dump(dict(suite=a.suite, provider=a.provider, model=llm.model, accuracy=float(acc), n=len(records),
+        json.dump(dict(suite=a.suite, provider=a.provider, model=llm.model, accuracy=float(acc), n=len(records), blocked=len(blocked),
                        confusion={t: dict(conf_mat[t]) for t in classes}), fh, indent=1)
     print(f"logs: {run_dir}")
 

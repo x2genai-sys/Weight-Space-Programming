@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 
-from .llm import MANUAL_HELP, PendingManual, add_llm_args, make_llm
+from .llm import MANUAL_HELP, Blocked, PendingManual, add_llm_args, make_llm
 from .mock import mock_write
 from .make_nets import MIN_ACC, accuracy, sample, train_mlp_np  # noqa: F401
 from .nets import init_mlp
@@ -24,7 +24,8 @@ from .serialize import parse_written_weights
 from .write_tasks import TASKS, base_prompt, compact_json, evaluate, feedback_section, spec
 
 
-def run_trial(llm, task, rounds, temperature, trial):
+def run_trial(llm, task, rounds, temperature, trial, save=lambda rec: None):
+    """Returns (best-so-far curve, records). A blocked reply ends the trial: that round and later ones are NaN."""
     history, best_curve, best, records = [], [], 0.0, []
     for r in range(1, rounds + 1):
         prompt = base_prompt(task) + feedback_section(history)
@@ -32,6 +33,12 @@ def run_trial(llm, task, rounds, temperature, trial):
             text = llm.complete(prompt, temperature=temperature, sample_idx=trial * 100 + r)
         except PendingManual:
             return None, records  # manual mode: stop this trial until its response file exists
+        except Blocked as e:
+            records.append(dict(task=task, trial=trial, round=r, status="blocked", score=None, detail="blocked",
+                                error=str(e), prompt=prompt, response=e.text, meta=e.meta))
+            save(records[-1])
+            print(f"  {task} trial {trial} round {r}: BLOCKED by a safety classifier; not scored, trial stopped")
+            return best_curve + [float("nan")] * (rounds - r + 1), records
         state, err = parse_written_weights(text, spec(task))
         if state is None:
             score, detail, js = 0.0, "invalid", None
@@ -41,7 +48,9 @@ def run_trial(llm, task, rounds, temperature, trial):
         best = max(best, score)
         best_curve.append(best)
         history.append(dict(json=js, score=score, detail=detail, error=err))
-        records.append(dict(task=task, trial=trial, round=r, score=score, detail=detail, error=err, prompt=prompt, response=text))
+        records.append(dict(task=task, trial=trial, round=r, status="invalid" if err else "ok", score=score, detail=detail,
+                            error=err, prompt=prompt, response=text))
+        save(records[-1])
         print(f"  {task} trial {trial} round {r}: {'ERROR ' + err if err else detail}  (best {best:.3f})")
     return best_curve, records
 
@@ -54,6 +63,14 @@ def trained_reference(task):
     rng = np.random.default_rng(7)
     X, y = sample(t["target"], 4000, rng)
     return float(evaluate(task, train_mlp_np(X, y, t["layers"], 3000, 1e-2, rng))[0])
+
+
+def round_stats(curves):
+    """Per round: mean over the trials that were not blocked by then (None if all were), and how many those are."""
+    c = np.asarray(curves, dtype=float)
+    n = (~np.isnan(c)).sum(0)
+    means = [float(np.nansum(c[:, i]) / n[i]) if n[i] else None for i in range(c.shape[1])]
+    return means, n.tolist()
 
 
 def main():
@@ -70,13 +87,24 @@ def main():
     llm = make_llm(a, mock_fn=mock_write if a.provider == "mock" else None)
     run_dir = os.path.join(a.out, f"{a.provider}_{llm.model.replace('/', '_')}_{int(time.time())}")
     os.makedirs(run_dir, exist_ok=True)
-    all_records, summary = [], {}
+    summary = {}
+    records_path = os.path.join(run_dir, "records.jsonl")
+    open(records_path, "w").close()
+
+    def save(rec):  # written round by round, so a crash keeps everything finished so far
+        with open(records_path, "a") as fh:
+            fh.write(json.dumps(rec) + "\n")
+
+    def write_summary(complete):
+        with open(os.path.join(run_dir, "summary.json"), "w") as fh:
+            json.dump(dict(provider=a.provider, model=llm.model, rounds=a.rounds, trials=a.trials, complete=complete,
+                           tasks=summary), fh, indent=1)
+
     for task in a.tasks:
         print(f"\n## {task}")
         curves = []
         for t in range(a.trials):
-            c, recs = run_trial(llm, task, a.rounds, a.temperature, t)
-            all_records += recs
+            c, _ = run_trial(llm, task, a.rounds, a.temperature, t, save)
             if c is not None:
                 curves.append(c)
         if len(curves) < a.trials:
@@ -84,23 +112,25 @@ def main():
         # baselines: random nets (same scale as standard init)
         rng = np.random.default_rng(0)
         rnd = [evaluate(task, init_mlp(TASKS[task]["layers"], rng))[0] for _ in range(20)]
-        summary[task] = dict(mean_best_by_round=np.mean(curves, 0).tolist(), per_trial_final=[c[-1] for c in curves],
+        means, n_scored = round_stats(curves)
+        final = [None if np.isnan(c[-1]) else c[-1] for c in curves]
+        summary[task] = dict(mean_best_by_round=means, scored_trials_by_round=n_scored, per_trial_final=final,
+                             blocked_trials=sum(v is None for v in final),
                              random_baseline_mean=float(np.mean(rnd)), random_baseline_max=float(np.max(rnd)),
                              trained_reference=trained_reference(task))
+        write_summary(complete=False)
     if llm.pending:
         print(MANUAL_HELP.format(n=len(llm.pending), d=a.manual_dir))
         return
-    with open(os.path.join(run_dir, "records.jsonl"), "w") as fh:
-        for r in all_records:
-            fh.write(json.dumps(r) + "\n")
-    with open(os.path.join(run_dir, "summary.json"), "w") as fh:
-        json.dump(dict(provider=a.provider, model=llm.model, rounds=a.rounds, trials=a.trials, tasks=summary), fh, indent=1)
+    write_summary(complete=True)
 
     print("\n=== A2 summary (score in [0,1]; best-so-far, mean over trials) ===")
     print(f"provider={a.provider} model={llm.model}  LLM calls={llm.calls} cache hits={llm.cache_hits}"
           + (f"  notional API-equivalent cost ${llm.notional_cost:.2f}" if llm.notional_cost else ""))
     for task, s in summary.items():
-        curve = " -> ".join(f"{v:.2f}" for v in s["mean_best_by_round"])
+        curve = " -> ".join("BLOCKED" if v is None else f"{v:.2f}" for v in s["mean_best_by_round"])
+        if s["blocked_trials"]:
+            curve += f"  [{s['blocked_trials']}/{a.trials} trials blocked; scored per round: {s['scored_trials_by_round']}]"
         print(f"{task:10s} by round: {curve}   | random nets: mean {s['random_baseline_mean']:.2f}, max {s['random_baseline_max']:.2f}"
               + (f", gradient-trained {s['trained_reference']:.2f}" if s.get("trained_reference") is not None else ""))
     print(f"logs: {run_dir}")

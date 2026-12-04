@@ -1,0 +1,52 @@
+{
+ "provider": "mock",
+ "model": "mock",
+ "rounds": 1,
+ "trials": 1,
+ "tasks": {
+  "xor2d": {
+   "mean_best_by_round": [
+    1.0
+   ],
+   "per_trial_final": [
+    1.0
+   ],
+   "random_baseline_mean": 0.45755710450348513,
+   "random_baseline_max": 0.6637609934622353,
+   "trained_reference": 0.9902511030649819
+  },
+  "sine2d": {
+   "mean_best_by_round": [
+    0.5
+   ],
+   "per_trial_final": [
+    0.5
+   ],
+   "random_baseline_mean": 0.5362781721329857,
+   "random_baseline_max": 0.8945248641284986,
+   "trained_reference": 0.993757748594409
+  },
+  "sine2d_small": {
+   "mean_best_by_round": [
+    0.5
+   ],
+   "per_trial_final": [
+    0.5
+   ],
+   "random_baseline_mean": 0.5175191297623777,
+   "random_baseline_max": 0.8364859388402615,
+   "trained_reference": 0.9814816250029064
+  },
+  "spiral2d": {
+   "mean_best_by_round": [
+    0.507374529498118
+   ],
+   "per_trial_final": [
+    0.507374529498118
+   ],
+   "random_baseline_mean": 0.5102904161616645,
+   "random_baseline_max": 0.5666657666630667,
+   "trained_reference": 0.9837634350537402
+  }
+ }
+}

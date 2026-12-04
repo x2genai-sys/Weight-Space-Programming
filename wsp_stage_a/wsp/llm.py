@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -57,6 +58,19 @@ def scrubbed_claude_env(keep_api_key: bool = False) -> dict:
 
 class ClaudeTimeout(RuntimeError):
     """One `claude -p` call exceeded --claude-timeout (the whole process group was killed)."""
+
+
+# Reply text `claude -p` hands back when a safety classifier stopped the response. It is not a model answer.
+_BLOCKED_REPLY = re.compile(r"\A\s*My previous response\b.{0,80}?stopped by a safety classifier", re.DOTALL)
+
+
+class Blocked(Exception):
+    """The reply was stopped by a safety classifier: no result to score. Never retried."""
+
+    def __init__(self, text: str, meta: Optional[dict] = None):
+        super().__init__("response stopped by a safety classifier")
+        self.text = text
+        self.meta = meta or {}  # raw CLI metadata; empty for replies cached before it was kept
 
 
 class PendingManual(Exception):
@@ -116,8 +130,17 @@ class LLM:
         if os.path.exists(path):
             self.cache_hits += 1
             with open(path) as f:
-                return json.load(f)["text"]
-        text = self._with_retries(prompt, system, temperature)
+                entry = json.load(f)
+            # the text match also catches blocks that older versions cached as ordinary answers
+            if entry.get("blocked") or (self.provider == "claude-cli" and _BLOCKED_REPLY.match(entry["text"])):
+                raise Blocked(entry["text"], entry.get("meta"))
+            return entry["text"]
+        try:
+            text = self._with_retries(prompt, system, temperature)
+        except Blocked as e:  # remember it, so a re-run does not send the same blocked prompt again
+            with open(path, "w") as f:
+                json.dump({"model": self.model, "text": e.text, "blocked": True, "meta": e.meta}, f)
+            raise
         with open(path, "w") as f:
             json.dump({"model": self.model, "text": text}, f)
         return text
@@ -157,6 +180,8 @@ class LLM:
             try:
                 self.calls += 1
                 return self._call(prompt, system, temperature)
+            except Blocked:
+                raise
             except ClaudeTimeout as e:
                 timeouts += 1
                 if timeouts >= 2:  # a second timeout on the same prompt: give up instead of burning hours
@@ -241,10 +266,14 @@ class LLM:
             obj = json.loads(out)
         except json.JSONDecodeError:
             return out  # plain-text fallback
-        if obj.get("is_error"):
+        result = obj.get("result", "") or ""
+        blocked = obj.get("stop_reason") == "refusal" or bool(_BLOCKED_REPLY.match(str(result)))
+        if obj.get("is_error") and not blocked:
             raise RuntimeError(f"claude reported an error: {str(obj.get('result'))[:400]}")
         self.notional_cost += float(obj.get("total_cost_usd") or 0.0)
-        return obj.get("result", "") or ""
+        if blocked:
+            raise Blocked(str(result), {k: v for k, v in obj.items() if k != "result"})
+        return result
 
 
 def add_llm_args(ap):

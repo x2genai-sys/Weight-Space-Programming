@@ -1,0 +1,11 @@
+
+## lenet_mnist
+  lenet_mnist trial 0 round 1: feedback acc 0.463, test acc 0.473  (best 0.473)
+  [llm] slow claude call: 196s
+  lenet_mnist trial 1 round 1: feedback acc 0.515, test acc 0.528  (best 0.528)
+  [llm] slow claude call: 188s
+  lenet_mnist trial 2 round 1: feedback acc 0.511, test acc 0.531  (best 0.531)
+
+## lenet_fashion
+  [llm] slow claude call: 419s
+  lenet_fashion trial 0 round 1: feedback acc 0.453, test acc 0.454  (best 0.454)

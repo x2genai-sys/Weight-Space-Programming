@@ -1,0 +1,8 @@
+
+## sine2d
+  sine2d trial 0 round 1: balanced accuracy 0.998 (TPR 1.00, TNR 1.00) on 4000 points  (best 0.998)
+  sine2d trial 1 round 1: balanced accuracy 0.994 (TPR 1.00, TNR 0.99) on 4000 points  (best 0.994)
+  sine2d trial 2 round 1: balanced accuracy 0.995 (TPR 1.00, TNR 0.99) on 4000 points  (best 0.995)
+
+## sine2d_small
+  sine2d_small trial 0 round 1: balanced accuracy 0.962 (TPR 0.96, TNR 0.96) on 4000 points  (best 0.962)

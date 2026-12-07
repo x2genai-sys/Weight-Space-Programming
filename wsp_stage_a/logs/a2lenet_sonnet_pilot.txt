@@ -1,0 +1,8 @@
+
+## lenet_mnist
+  lenet_mnist trial 0 round 1: feedback acc 0.327, test acc 0.310  (best 0.310)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet = test accuracy) ===
+provider=claude-cli model=sonnet prompt=v2  LLM calls=0 cache hits=1
+lenet_mnist by round: 0.310   | random nets: mean 0.11, max 0.19, gradient-trained 0.98
+logs: results/a2_lenet/claude-cli_sonnet_1796618558

@@ -1,0 +1,28 @@
+{
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "rounds": 1,
+ "trials": 3,
+ "prompt_version": 2,
+ "complete": false,
+ "tasks": {
+  "sine2d": {
+   "mean_best_by_round": [
+    0.9954229489813834
+   ],
+   "scored_trials_by_round": [
+    3
+   ],
+   "per_trial_final": [
+    0.997751079459359,
+    0.9935088685545882,
+    0.9950088989302033
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.5362781721329857,
+   "random_baseline_max": 0.8945248641284986,
+   "trained_reference": 0.993757748594409
+  }
+ }
+}

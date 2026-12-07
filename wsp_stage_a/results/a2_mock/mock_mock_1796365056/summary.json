@@ -1,0 +1,58 @@
+{
+ "provider": "mock",
+ "model": "mock",
+ "rounds": 1,
+ "trials": 1,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "lenet_mnist": {
+   "mean_best_by_round": [
+    0.9830999970436096
+   ],
+   "scored_trials_by_round": [
+    1
+   ],
+   "per_trial_final": [
+    0.9830999970436096
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.11099499948322773,
+   "random_baseline_max": 0.18629999458789825,
+   "trained_reference": 0.9833399891853333
+  },
+  "lenet_fashion": {
+   "mean_best_by_round": [
+    0.8511999845504761
+   ],
+   "scored_trials_by_round": [
+    1
+   ],
+   "per_trial_final": [
+    0.8511999845504761
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.11778500080108642,
+   "random_baseline_max": 0.1972000002861023,
+   "trained_reference": 0.8623800158500672
+  },
+  "lenet_kmnist": {
+   "mean_best_by_round": [
+    0.847599983215332
+   ],
+   "scored_trials_by_round": [
+    1
+   ],
+   "per_trial_final": [
+    0.847599983215332
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.09116000011563301,
+   "random_baseline_max": 0.14339999854564667,
+   "trained_reference": 0.8495200037956238
+  }
+ }
+}

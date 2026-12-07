@@ -1,0 +1,22 @@
+
+## lenet_mnist
+  lenet_mnist trial 0 round 1: feedback acc 0.327, test acc 0.310  (best 0.310)
+  lenet_mnist trial 1 round 1: feedback acc 0.592, test acc 0.616  (best 0.616)
+  lenet_mnist trial 2 round 1: feedback acc 0.551, test acc 0.562  (best 0.562)
+
+## lenet_fashion
+  lenet_fashion trial 0 round 1: feedback acc 0.328, test acc 0.310  (best 0.310)
+  lenet_fashion trial 1 round 1: feedback acc 0.332, test acc 0.328  (best 0.328)
+  lenet_fashion trial 2 round 1: feedback acc 0.289, test acc 0.282  (best 0.282)
+
+## lenet_kmnist
+  lenet_kmnist trial 0 round 1: feedback acc 0.248, test acc 0.196  (best 0.196)
+  lenet_kmnist trial 1 round 1: feedback acc 0.213, test acc 0.200  (best 0.200)
+  lenet_kmnist trial 2 round 1: feedback acc 0.290, test acc 0.228  (best 0.228)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet = test accuracy) ===
+provider=claude-cli model=sonnet prompt=v2  LLM calls=0 cache hits=9
+lenet_mnist by round: 0.496   | random nets: mean 0.11, max 0.19, gradient-trained 0.98
+lenet_fashion by round: 0.307   | random nets: mean 0.12, max 0.20, gradient-trained 0.86
+lenet_kmnist by round: 0.208   | random nets: mean 0.09, max 0.14, gradient-trained 0.85
+logs: results/a2_lenet/claude-cli_sonnet_1796618564

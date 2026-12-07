@@ -259,16 +259,26 @@ Reference points for the same architectures:
   not an estimate.
 * The full v2 runs (3 trials, 6 rounds, both models) were not run. v1 and v2 numbers come from different prompts: do not pool them.
 
-### A2 write, LeNet (implemented 2026-12-04, not yet run with Claude)
+### A2 write, LeNet (run 2026-12-07; prompt v2, 3 trials per task, zero-shot)
 
 Tasks `lenet_mnist`, `lenet_fashion`, `lenet_kmnist`: write all 2,202 weights of the tiny CNN used in A1. Feedback and choice of the
-best attempt use 2,000 fixed training images; the reported score is accuracy on the 10,000 test images.
+best attempt use 2,000 fixed training images; the reported score is accuracy on the 10,000 test images (chance 0.10).
 
-| Reference (test accuracy) | mnist | fashion | kmnist |
+| Test accuracy | mnist | fashion | kmnist |
 |---|---:|---:|---:|
 | random nets, mean / max of 20 | 0.11 / 0.19 | 0.12 / 0.20 | 0.09 / 0.14 |
 | gradient-trained, 10 epochs (`nets_lenet_e10`, mean of 5) | 0.98 | 0.86 | 0.85 |
-| sonnet / opus | not run | not run | not run |
+| sonnet, round 1 (mean of 3; per trial) | 0.496 (0.31, 0.62, 0.56) | 0.307 (0.31, 0.33, 0.28) | 0.208 (0.20, 0.20, 0.23) |
+| opus, round 1 (**partial**, run still going) | 0.51 (0.47, 0.53, 0.53) | trial 0 only: 0.454 | not yet |
+| sonnet / opus, 4 rounds (feedback) | not run | not run | not run |
+
+* Both models write nets clearly better than random (random max 0.20) without running them: mnist 0.3 to 0.6. They are far from the
+  gradient-trained 0.98, so unlike the easy 2D tasks this one has headroom for feedback to show a benefit.
+* Sonnet's order is mnist > fashion > kmnist. With 3 trials the spread within a task (0.31 to 0.62 on mnist) is as large as the gaps
+  between models, so there is no model comparison yet.
+* Some opus calls are slow (190 to 420 s), hence `--claude-timeout 1800`.
+* **New experiment: 4 rounds (3 rounds of feedback).** `--rounds 4` reuses the round-1 replies from the cache and adds three feedback
+  rounds. Commands: `commands.md`, "A2 LeNet write, 4 rounds". Fill the last table row when done.
 
 ### Caveats on the results so far
 * The sonnet shuffle control on 2D is not clean; report the drop, not the raw number. The opus control is clean.
@@ -280,7 +290,7 @@ best attempt use 2,000 fixed training images; the reported score is accuracy on 
 ### Not done yet
 1. **Label-permutation control** for LeNet (Ahmed): train nets whose class order is permuted. Needs `--label-perm` in `wsp/make_lenet.py`.
 2. **A2 on harder 2D tasks, full v2 runs** (3 trials, 6 rounds, both models): only the sonnet 1-trial pilot exists.
-   **A2 LeNet write**: implemented, not yet run (`commands.md`, section "A2 LeNet write").
+   **A2 LeNet write**: zero-shot done for sonnet, opus partial; 4-round feedback runs next (`commands.md`).
 3. **Neuron-permutation control** for A1 (not implemented).
 4. **Stage B** (MountainCar fix): no runner yet.
 
@@ -298,7 +308,7 @@ The LeNet dataset-naming task has now failed in five different framings, so more
      the baseline did not move with 10 epochs, so size or architecture is the lever, not epochs.
    * *Break the "mnist" default* by balancing the prompt (answer-order randomisation, or hide the names and ask a descriptive question)
      and by adding the label-permutation control above.
-3. **Run A2 LeNet write** (pilot first), then MountainCar. The full v2 runs of the harder 2D tasks can follow if a variance
+3. **Run the A2 LeNet 4-round feedback runs** (zero-shot is done), then MountainCar. The full v2 runs of the harder 2D tasks can follow if a variance
    estimate is needed.
 4. **Neuron-permutation control** for 2D A1 (function-preserving), to show the 2D reading is of function and not of unit order.
 5. **Opus effort setting**: try an effort flag through `--claude-args` on the 2D hidden-options run, where opus and sonnet are close.

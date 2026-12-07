@@ -1,0 +1,26 @@
+{
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "rounds": 1,
+ "trials": 1,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "lenet_mnist": {
+   "mean_best_by_round": [
+    0.31049999594688416
+   ],
+   "scored_trials_by_round": [
+    1
+   ],
+   "per_trial_final": [
+    0.31049999594688416
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.11099499948322773,
+   "random_baseline_max": 0.18629999458789825,
+   "trained_reference": 0.9833399891853333
+  }
+ }
+}

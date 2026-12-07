@@ -541,7 +541,7 @@ Still to add later: MountainCar for Stage B (needs a new `_eval_mountaincar` bes
 
 ---
 
-## A2 LeNet write (implemented 2026-12-04, run this next)
+## A2 LeNet write (implemented 2026-12-04; zero-shot run 2026-12-07)
 
 The model writes all 2,202 weights of the tiny CNN by hand (`wsp/write_lenet.py`). `fc.weight` is written as
 `[10 classes][8 channels][16 positions]` and reshaped to 10x128, which is easier to count.
@@ -579,6 +579,34 @@ Then feedback (round 1 comes from the cache). Run if the zero-shot replies parse
 python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 4 --trials 3 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_sonnet_r4.txt
 python -m wsp.run_a2 --provider claude-cli --model opus   --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 4 --trials 3 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_opus_r4.txt
 ```
+
+### A2 LeNet write, 4 rounds (new 2026-12-07: 3 rounds of feedback after the zero-shot attempt)
+
+Run after the `*_r1` runs above have finished, so round 1 comes from the cache and only rounds 2-4 cost calls
+(9 nets x 3 = 27 new calls per model; opus calls take 3-7 minutes, so expect hours). `claude` must be on PATH:
+
+```bash
+cd ~/WSProgramming/wsp_stage_a
+export PATH="$HOME/.nvm/versions/node/v22.23.2/bin:$PATH"
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 4 --trials 3 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_sonnet_r4.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 4 --trials 3 --claude-timeout 1800 --out results/a2_lenet 2>&1 | tee logs/a2lenet_opus_r4.txt
+```
+
+Per-round curves (best-so-far test accuracy, mean of 3) and per-trial finals:
+
+```bash
+python - <<'PY'
+import glob, json
+for f in sorted(glob.glob("results/a2_lenet/*/summary.json")):
+    s = json.load(open(f))
+    if s["rounds"] == 4 and s["complete"]:
+        for t, v in s["tasks"].items():
+            print(f.split("/")[2], t, [round(x, 3) for x in v["mean_best_by_round"]], "finals", v["per_trial_final"])
+PY
+```
+
+What to look for: does the curve rise above round 1, and does test accuracy track feedback accuracy (no overfitting to the 2,000
+feedback images)? Compare with gradient-trained 0.98 / 0.86 / 0.85.
 
 Read the responses and collect:
 

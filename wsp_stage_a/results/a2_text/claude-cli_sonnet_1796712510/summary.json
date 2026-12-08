@@ -1,0 +1,32 @@
+{
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "rounds": 2,
+ "trials": 1,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "text_dbpedia": {
+   "mean_best_by_round": [
+    0.9122368421052631,
+    0.9168421052631579
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.9168421052631579
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.07548026315789472,
+   "random_baseline_max": 0.16013157894736843,
+   "trained_reference": 0.9823684210526316,
+   "label_word_baseline": 0.8671052631578947,
+   "per_trial_keyword_control": [
+    0.7782894736842105
+   ]
+  }
+ }
+}

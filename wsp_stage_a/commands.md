@@ -543,7 +543,7 @@ Still to add later: MountainCar for Stage B (needs a new `_eval_mountaincar` bes
 
 ## A2 LeNet write (implemented 2026-12-04; zero-shot run 2026-12-07)
 
-> **Status 2026-12-08:** sonnet is done (4 rounds, all datasets). Opus 4 rounds: mnist done, fashion and kmnist still running.
+> **Status 2026-12-08:** sonnet is done (4 rounds, all datasets). Opus 4 rounds is done too.
 > Results are in `README.md`. Next: "A2 small language model" near the end of this file.
 
 The model writes all 2,202 weights of the tiny CNN by hand (`wsp/write_lenet.py`). `fc.weight` is written as
@@ -684,6 +684,31 @@ PY
 
 **How to read it:** compare with **label words only**, not with chance. A gain on dbpedia (room up to ~0.98) or agnews (up to ~0.90)
 is the result; sst2 has no room above label words. With 872 sst2 texts, differences of a point or two are noise.
+
+---
+
+## Control for the paper: 4 independent tries vs 4 rounds of feedback (LeNet)
+
+Does feedback beat just sampling 4 times and keeping the best on the feedback images? `--trials 12 --rounds 1` takes trials 0-2 from
+the cache and adds 9 zero-shot samples per dataset (27 new calls). Run sonnet first; opus is optional.
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 1 --trials 12 --claude-timeout 1800 --out results/a2_lenet_resample 2>&1 | tee logs/a2lenet_sonnet_resample.txt
+python - <<'PY'
+import glob, json
+for f in sorted(glob.glob("results/a2_lenet_resample/*/records.jsonl")):
+    R = {(r["task"], r["trial"]): r for r in map(json.loads, open(f))}
+    for task in sorted({k[0] for k in R}):
+        groups = [[R.get((task, i)) for i in (t, 3 + 3 * t, 4 + 3 * t, 5 + 3 * t)] for t in range(3)]
+        if all(r and r["status"] == "ok" for g in groups for r in g):
+            best = [max(g, key=lambda r: r["score"])["test_score"] for g in groups]
+            print(f.split("/")[2], task, "best of 4 independent:", round(sum(best) / 3, 3), [round(b, 3) for b in best])
+        else:
+            print(f.split("/")[2], task, "incomplete or has invalid replies")
+PY
+```
+
+Compare with "best after 4 rounds" in `README.md` (sonnet 0.663 / 0.411 / 0.240).
 
 ---
 

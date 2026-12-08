@@ -208,6 +208,9 @@ in step 15, longer training did not make the datasets easier to tell apart from 
 * Caveats: n=10-15 per run, one sample per net, and the `a1_lenet_e10_opus_scaled*` and sonnet logs show 0 LLM calls because they were
   re-runs from the cache (the cost was recorded in the first run, so no cost is quoted for them).
 
+Model versions: the headless-run session transcripts on this machine show `claude-sonnet-5-5` and `claude-opus-5-5` behind the
+`sonnet` and `opus` aliases.
+
 ### A2 write (Claude, 3 trials per task, score in [0,1]; random nets: xor 0.46, circle 0.50, cartpole 0.08)
 
 | Model | Rounds | xor2d | circle2d | cartpole | Cost (notional) |
@@ -271,7 +274,7 @@ best attempt use 2,000 fixed training images; the reported score is accuracy on 
 | sonnet, round 1 | 0.496 | 0.307 | 0.208 |
 | sonnet, best after 4 rounds | **0.663** | **0.411** | **0.240** |
 | opus, round 1 | 0.511 | 0.437 | 0.138 |
-| opus, best after 4 rounds | **0.574** | running (1 of 3 trials done: 0.591) | not yet |
+| opus, best after 4 rounds | **0.574** | **0.562** | **0.165** |
 
 Best-so-far by round (mean of 3 trials) and per-trial finals:
 
@@ -281,14 +284,21 @@ Best-so-far by round (mean of 3 trials) and per-trial finals:
 | sonnet fashion | 0.307 → 0.360 → 0.384 → 0.411 | 0.34, 0.45, 0.44 |
 | sonnet kmnist | 0.208 → 0.224 → 0.228 → 0.240 | 0.24, 0.25, 0.23 |
 | opus mnist | 0.511 → 0.543 → 0.556 → 0.574 | 0.52, 0.63, 0.57 |
+| opus fashion | 0.437 → 0.447 → 0.557 → 0.562 | 0.59, 0.60, 0.50 |
+| opus kmnist | 0.138 → 0.155 → 0.155 → 0.165 | 0.16, 0.15, 0.18 |
 
-* **Feedback helps, by a modest amount**: for sonnet +0.17 (mnist), +0.10 (fashion) and +0.03 (kmnist); for opus +0.06 on mnist.
+* **Feedback helps, by a modest amount**: for sonnet +0.17 (mnist), +0.10 (fashion) and +0.03 (kmnist); for opus +0.06, +0.13 and +0.03.
   All stay far below gradient training.
 * Single revisions are often worse than the previous attempt (opus mnist trial 2 fell to 0.22 in round 3); the gain comes from
   keeping the best of several tries as much as from steady improvement.
 * No model ranking: sonnet ends higher on mnist, but the per-trial ranges (0.59-0.72 vs 0.52-0.63) overlap with n=3.
 * **kmnist is close to the floor** (opus round 1, 0.138, is below the best of 20 random nets). Its feedback accuracy runs above test
   accuracy already at round 1, so that gap is not by itself a sign of overfitting.
+
+**Control: random tweaks instead of Claude's revisions** (`wsp/control_tweaks.py`, `logs/a2lenet_control_tweaks.txt`). Same round-1
+net, same 3 extra evaluations on the feedback images, Gaussian noise (0.1, 0.3 or 1.0 x each tensor's sd), 20 seeds. The best noise
+scale gains at most 0.04 over round 1 (sonnet mnist 0.496 → 0.532), and Claude's 4-round result is above it on all six model/dataset
+pairs. So the revisions are directed. This is a weak optimiser, and it does not test against 4 independent zero-shot samples.
 
 ### A2 write, small language model (added 2026-12-08; no Claude runs yet)
 
@@ -321,7 +331,7 @@ Reference points measured here (test accuracy, no LLM programmer; `logs/a2text_b
 ### Not done yet
 1. **Label-permutation control** for LeNet (Ahmed): train nets whose class order is permuted. Needs `--label-perm` in `wsp/make_lenet.py`.
 2. **A2 on harder 2D tasks, full v2 runs** (3 trials, 6 rounds, both models): only the sonnet 1-trial pilot exists.
-   **A2 LeNet write**: sonnet 4 rounds done; opus 4 rounds done on mnist, fashion and kmnist still running (2026-12-08).
+   **A2 LeNet write**: 4 rounds done for sonnet and opus (2026-12-08).
    **A2 text (flan-t5-small)**: code and baselines done, Claude runs not started.
 3. **Neuron-permutation control** for A1 (not implemented).
 4. **Stage B** (MountainCar fix): no runner yet.

@@ -4,7 +4,7 @@
  "rounds": 4,
  "trials": 3,
  "prompt_version": 2,
- "complete": false,
+ "complete": true,
  "tasks": {
   "lenet_mnist": {
    "mean_best_by_round": [
@@ -29,6 +29,54 @@
    "random_baseline_mean": 0.11099499948322773,
    "random_baseline_max": 0.18629999458789825,
    "trained_reference": 0.9833399891853333
+  },
+  "lenet_fashion": {
+   "mean_best_by_round": [
+    0.4365333318710327,
+    0.44716666142145794,
+    0.5567999879519144,
+    0.5624666611353556
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.5907999873161316,
+    0.6011999845504761,
+    0.49540001153945923
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.11778500080108642,
+   "random_baseline_max": 0.1972000002861023,
+   "trained_reference": 0.8623800158500672
+  },
+  "lenet_kmnist": {
+   "mean_best_by_round": [
+    0.13780000309149423,
+    0.15466667215029398,
+    0.15466667215029398,
+    0.16493333876132965
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.16140000522136688,
+    0.14910000562667847,
+    0.1843000054359436
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.09116000011563301,
+   "random_baseline_max": 0.14339999854564667,
+   "trained_reference": 0.8495200037956238
   }
  }
 }

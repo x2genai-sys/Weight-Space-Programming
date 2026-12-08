@@ -1,0 +1,27 @@
+
+## text_agnews
+Loading weights:   0%|          | 0/190 [00:00<?, ?it/s]Loading weights:  58%|█████▊    | 110/190 [00:00<00:00, 1029.05it/s]Loading weights: 100%|██████████| 190/190 [00:00<00:00, 1044.84it/s]
+[transformers] The tied weights mapping and config for this model specifies to tie shared.weight to lm_head.weight, but both are present in the checkpoints with different values, so we will NOT tie them. You should update the config with `tie_word_embeddings=False` to silence this warning.
+  text_agnews trial 0 round 1: feedback acc 0.875, test acc 0.870  (best 0.870)
+  text_agnews trial 1 round 1: feedback acc 0.865, test acc 0.862  (best 0.862)
+  text_agnews trial 2 round 1: feedback acc 0.875, test acc 0.873  (best 0.873)
+
+## text_sst2
+  text_sst2 trial 0 round 1: feedback acc 0.876, test acc 0.875  (best 0.875)
+  text_sst2 trial 1 round 1: feedback acc 0.876, test acc 0.874  (best 0.874)
+  text_sst2 trial 2 round 1: feedback acc 0.875, test acc 0.873  (best 0.873)
+
+## text_dbpedia
+  text_dbpedia trial 0 round 1: feedback acc 0.892, test acc 0.912  (best 0.912)
+  text_dbpedia trial 1 round 1: feedback acc 0.897, test acc 0.914  (best 0.914)
+  text_dbpedia trial 2 round 1: feedback acc 0.910, test acc 0.923  (best 0.923)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet/text = test accuracy) ===
+provider=claude-cli model=sonnet prompt=v2  LLM calls=8 cache hits=1  notional API-equivalent cost $0.17
+text_agnews by round: 0.868   | random word lists: mean 0.22, max 0.31, gradient-trained 0.90
+           label words only 0.853 | written lists as plain keywords, no T5: 0.565
+text_sst2  by round: 0.874   | random word lists: mean 0.51, max 0.85, gradient-trained 0.88
+           label words only 0.884 | written lists as plain keywords, no T5: 0.560
+text_dbpedia by round: 0.916   | random word lists: mean 0.08, max 0.16, gradient-trained 0.98
+           label words only 0.867 | written lists as plain keywords, no T5: 0.798
+logs: results/a2_text/claude-cli_sonnet_1796713274

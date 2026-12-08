@@ -1,0 +1,35 @@
+
+## text_agnews
+Loading weights:   0%|          | 0/190 [00:00<?, ?it/s]Loading weights: 100%|██████████| 190/190 [00:00<00:00, 3940.01it/s]
+[transformers] The tied weights mapping and config for this model specifies to tie shared.weight to lm_head.weight, but both are present in the checkpoints with different values, so we will NOT tie them. You should update the config with `tie_word_embeddings=False` to silence this warning.
+  text_agnews trial 0 round 1: feedback acc 0.875, test acc 0.870  (best 0.870)
+  text_agnews trial 0 round 2: feedback acc 0.874, test acc 0.873  (best 0.870)
+  text_agnews trial 0 round 3: feedback acc 0.872, test acc 0.873  (best 0.870)
+  text_agnews trial 0 round 4: feedback acc 0.872, test acc 0.873  (best 0.870)
+  text_agnews trial 1 round 1: feedback acc 0.865, test acc 0.862  (best 0.862)
+  text_agnews trial 1 round 2: feedback acc 0.878, test acc 0.874  (best 0.874)
+  text_agnews trial 1 round 3: feedback acc 0.875, test acc 0.868  (best 0.874)
+  text_agnews trial 1 round 4: feedback acc 0.877, test acc 0.868  (best 0.874)
+  text_agnews trial 2 round 1: feedback acc 0.875, test acc 0.873  (best 0.873)
+  text_agnews trial 2 round 2: feedback acc 0.876, test acc 0.875  (best 0.875)
+  text_agnews trial 2 round 3: feedback acc 0.872, test acc 0.873  (best 0.875)
+  text_agnews trial 2 round 4: feedback acc 0.874, test acc 0.876  (best 0.875)
+
+## text_sst2
+  text_sst2 trial 0 round 1: feedback acc 0.876, test acc 0.875  (best 0.875)
+  text_sst2 trial 0 round 2: feedback acc 0.879, test acc 0.875  (best 0.875)
+  text_sst2 trial 0 round 3: feedback acc 0.878, test acc 0.878  (best 0.875)
+  text_sst2 trial 0 round 4: feedback acc 0.882, test acc 0.883  (best 0.883)
+  text_sst2 trial 1 round 1: feedback acc 0.876, test acc 0.874  (best 0.874)
+  text_sst2 trial 1 round 2: feedback acc 0.883, test acc 0.878  (best 0.878)
+  text_sst2 trial 1 round 3: feedback acc 0.881, test acc 0.880  (best 0.878)
+  text_sst2 trial 1 round 4: feedback acc 0.880, test acc 0.874  (best 0.878)
+  text_sst2 trial 2 round 1: feedback acc 0.875, test acc 0.873  (best 0.873)
+  text_sst2 trial 2 round 2: feedback acc 0.880, test acc 0.873  (best 0.873)
+  text_sst2 trial 2 round 3: feedback acc 0.877, test acc 0.877  (best 0.873)
+  text_sst2 trial 2 round 4: feedback acc 0.882, test acc 0.878  (best 0.878)
+
+## text_dbpedia
+  text_dbpedia trial 0 round 1: feedback acc 0.892, test acc 0.912  (best 0.912)
+  text_dbpedia trial 0 round 2: feedback acc 0.907, test acc 0.917  (best 0.917)
+  text_dbpedia trial 0 round 3: feedback acc 0.936, test acc 0.945  (best 0.945)

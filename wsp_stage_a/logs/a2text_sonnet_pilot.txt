@@ -1,0 +1,12 @@
+
+## text_dbpedia
+Loading weights:   0%|          | 0/190 [00:00<?, ?it/s]Loading weights: 100%|██████████| 190/190 [00:00<00:00, 4231.61it/s]
+[transformers] The tied weights mapping and config for this model specifies to tie shared.weight to lm_head.weight, but both are present in the checkpoints with different values, so we will NOT tie them. You should update the config with `tie_word_embeddings=False` to silence this warning.
+  text_dbpedia trial 0 round 1: feedback acc 0.892, test acc 0.912  (best 0.912)
+  text_dbpedia trial 0 round 2: feedback acc 0.907, test acc 0.917  (best 0.917)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet/text = test accuracy) ===
+provider=claude-cli model=sonnet prompt=v2  LLM calls=2 cache hits=0  notional API-equivalent cost $0.07
+text_dbpedia by round: 0.912 -> 0.917   | random word lists: mean 0.08, max 0.16, gradient-trained 0.98
+           label words only 0.867 | written lists as plain keywords, no T5: 0.778
+logs: results/a2_text/claude-cli_sonnet_1796712510

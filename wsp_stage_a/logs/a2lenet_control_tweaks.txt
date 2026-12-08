@@ -1,0 +1,6 @@
+sonnet lenet_mnist: round1 0.496 | claude after 4 rounds 0.663 | random tweaks sd x0.1: 0.522  sd x0.3: 0.532  sd x1.0: 0.502
+sonnet lenet_fashion: round1 0.307 | claude after 4 rounds 0.411 | random tweaks sd x0.1: 0.318  sd x0.3: 0.309  sd x1.0: 0.307
+sonnet lenet_kmnist: round1 0.208 | claude after 4 rounds 0.240 | random tweaks sd x0.1: 0.215  sd x0.3: 0.216  sd x1.0: 0.207
+opus lenet_mnist: round1 0.511 | claude after 4 rounds 0.574 | random tweaks sd x0.1: 0.516  sd x0.3: 0.518  sd x1.0: 0.511
+opus lenet_fashion: round1 0.437 | claude after 4 rounds 0.562 | random tweaks sd x0.1: 0.444  sd x0.3: 0.439  sd x1.0: 0.437
+opus lenet_kmnist: round1 0.138 | claude after 4 rounds 0.165 | random tweaks sd x0.1: 0.143  sd x0.3: 0.149  sd x1.0: 0.147

@@ -1,0 +1,70 @@
+{
+ "provider": "mock",
+ "model": "mock",
+ "rounds": 1,
+ "trials": 1,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "text_agnews": {
+   "mean_best_by_round": [
+    0.8528947368421053
+   ],
+   "scored_trials_by_round": [
+    1
+   ],
+   "per_trial_final": [
+    0.8528947368421053
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.2175263157894737,
+   "random_baseline_max": 0.3075,
+   "trained_reference": 0.9027631578947368,
+   "label_word_baseline": 0.8528947368421053,
+   "per_trial_keyword_control": [
+    0.27907894736842104
+   ]
+  },
+  "text_sst2": {
+   "mean_best_by_round": [
+    0.8841743119266054
+   ],
+   "scored_trials_by_round": [
+    1
+   ],
+   "per_trial_final": [
+    0.8841743119266054
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.5146788990825687,
+   "random_baseline_max": 0.8532110091743119,
+   "trained_reference": 0.8795871559633027,
+   "label_word_baseline": 0.8841743119266054,
+   "per_trial_keyword_control": [
+    0.5091743119266054
+   ]
+  },
+  "text_dbpedia": {
+   "mean_best_by_round": [
+    0.8671052631578947
+   ],
+   "scored_trials_by_round": [
+    1
+   ],
+   "per_trial_final": [
+    0.8671052631578947
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.07548026315789472,
+   "random_baseline_max": 0.16013157894736843,
+   "trained_reference": 0.9823684210526316,
+   "label_word_baseline": 0.8671052631578947,
+   "per_trial_keyword_control": [
+    0.4838157894736842
+   ]
+  }
+ }
+}

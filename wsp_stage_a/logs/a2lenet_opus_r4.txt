@@ -30,3 +30,31 @@
   lenet_fashion trial 2 round 1: feedback acc 0.412, test acc 0.415  (best 0.415)
   [llm] slow claude call: 351s
   lenet_fashion trial 2 round 2: feedback acc 0.403, test acc 0.417  (best 0.415)
+  [llm] slow claude call: 251s
+  lenet_fashion trial 2 round 3: feedback acc 0.486, test acc 0.478  (best 0.478)
+  lenet_fashion trial 2 round 4: feedback acc 0.504, test acc 0.495  (best 0.495)
+
+## lenet_kmnist
+  lenet_kmnist trial 0 round 1: feedback acc 0.167, test acc 0.131  (best 0.131)
+  [llm] slow claude call: 153s
+  lenet_kmnist trial 0 round 2: feedback acc 0.162, test acc 0.131  (best 0.131)
+  [llm] slow claude call: 174s
+  lenet_kmnist trial 0 round 3: feedback acc 0.151, test acc 0.139  (best 0.131)
+  lenet_kmnist trial 0 round 4: feedback acc 0.181, test acc 0.161  (best 0.161)
+  lenet_kmnist trial 1 round 1: feedback acc 0.105, test acc 0.098  (best 0.098)
+  lenet_kmnist trial 1 round 2: feedback acc 0.184, test acc 0.149  (best 0.149)
+  [llm] slow claude call: 193s
+  lenet_kmnist trial 1 round 3: feedback acc 0.167, test acc 0.117  (best 0.149)
+  [llm] slow claude call: 207s
+  lenet_kmnist trial 1 round 4: feedback acc 0.119, test acc 0.133  (best 0.149)
+  lenet_kmnist trial 2 round 1: feedback acc 0.218, test acc 0.184  (best 0.184)
+  lenet_kmnist trial 2 round 2: feedback acc 0.193, test acc 0.170  (best 0.184)
+  lenet_kmnist trial 2 round 3: feedback acc 0.150, test acc 0.143  (best 0.184)
+  lenet_kmnist trial 2 round 4: feedback acc 0.188, test acc 0.164  (best 0.184)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet = test accuracy) ===
+provider=claude-cli model=opus prompt=v2  LLM calls=18 cache hits=18  notional API-equivalent cost $10.44
+lenet_mnist by round: 0.511 -> 0.543 -> 0.556 -> 0.574   | random nets: mean 0.11, max 0.19, gradient-trained 0.98
+lenet_fashion by round: 0.437 -> 0.447 -> 0.557 -> 0.562   | random nets: mean 0.12, max 0.20, gradient-trained 0.86
+lenet_kmnist by round: 0.138 -> 0.155 -> 0.155 -> 0.165   | random nets: mean 0.09, max 0.14, gradient-trained 0.85
+logs: results/a2_lenet/claude-cli_opus_1796708587

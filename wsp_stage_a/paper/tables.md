@@ -58,3 +58,20 @@ Control still to run: best of 4 independent zero-shot samples (`commands.md`).
 | AG News | sonnet | 0.868 (n=3) | 0.873 (n=3) | +0.015 | +0.020 | 0.587 |
 | SST-2 | sonnet | 0.874 (n=3) | running (round 1) | -0.010 | - | 0.560 |
 | DBpedia-14 | sonnet | 0.916 (n=3) | running (round 2) | +0.049 | - | 0.798 |
+
+
+
+
+### Claude Opus — one-round results
+
+| Dataset | Completed trials | Test accuracies | Mean |
+|---|---:|---|---:|
+| AG News | 3 | 0.851, 0.857, 0.859 | 0.856 |
+| SST-2 | 3 | 0.876, 0.876, 0.875 | 0.876 |
+| DBpedia-14 | 2 | 0.925, 0.921 | 0.923 |
+
+DBpedia-14 Opus results are incomplete: the third trial terminated
+after repeated transient Claude CLI errors. No Opus four-round
+results are reported.
+
+

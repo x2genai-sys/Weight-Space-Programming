@@ -5,3 +5,7 @@ openai>=1.40             # OpenAI-compatible provider (llama.cpp server)
 # Only needed for the LeNet suite in A1:
 torch
 torchvision
+# Only needed for the text_* tasks in A2 (flan-t5-small; also needs torch):
+transformers
+datasets
+sentencepiece

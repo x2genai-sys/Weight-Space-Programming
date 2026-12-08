@@ -4,6 +4,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from wsp import write_lenet as lenet
+from wsp import write_text as text
 from wsp.llm import LLM, Blocked
 from wsp.run_a2 import round_stats, run_trial
 from wsp.serialize import state_to_text, extract_json, parse_written_weights, approx_tokens, n_params
@@ -101,6 +102,34 @@ class T(unittest.TestCase):
                 mock.patch.object(lenet, "evaluate", side_effect=lambda *a: next(scores)):
             curve, _ = run_trial(llm, "lenet_mnist", 2, 0.7, 0)
         self.assertEqual(curve, [0.2, 0.2])
+
+    def test_text_head_scoring(self):  # fake T5 features: no download needed
+        E = np.eye(3)                                   # "vocabulary" of 3 words in a 3-d state space
+        y = np.array([0, 1, 0, 1])
+        H = np.array([[3.0, 0, 0], [0, 3.0, 0], [2.0, 0, 0], [0, 2.0, 0]])
+        split = (["bad film", "good film", "bad", "good"], y, H, np.zeros(4))
+        reply = json.dumps({"negative": {"bias": 0, "words": {"bad": 1, "dreadfulness": 5}},
+                            "positive": {"bias": 0, "words": {"good": 1}}})
+        state, err = text.parse("text_sst2", f"```json\n{reply}\n```")
+        self.assertIsNone(err)
+        with mock.patch.object(text, "_data", return_value={"feedback": split, "test": split}), \
+                mock.patch.object(text, "_output_matrix", return_value=E), \
+                mock.patch.object(text, "token_id", side_effect={"bad": 0, "good": 1}.get):
+            score, detail, test = text.evaluate("text_sst2", state)
+            self.assertEqual((score, test), (1.0, 1.0))
+            self.assertIn("dreadfulness", detail)
+            self.assertEqual(text.keyword_accuracy("text_sst2", state), 1.0)
+
+    def test_text_parse_errors(self):
+        _, err = text.parse("text_sst2", '```json\n{"negative": {"words": {}}}\n```')
+        self.assertIn("positive", err)
+        many = {c: {"words": {f"w{i}": 1 for i in range(text.MAX_WORDS + 1)}} for c in ["negative", "positive"]}
+        _, err = text.parse("text_sst2", json.dumps(many))
+        self.assertIn("at most", err)
+        for t in text.TEXT_TASKS:
+            self.assertEqual(len(text.DATASETS[t]["classes"]), len(text.DATASETS[t]["label_words"]))
+            self.assertIsNone(text.parse(t, mock_write(f"TASK: {t}"))[1])
+            self.assertNotIn("step by step", text.base_prompt(t).lower())
 
     def test_lenet_text_size(self):  # conv kernel formatting + token budget sanity
         rng = np.random.default_rng(0)

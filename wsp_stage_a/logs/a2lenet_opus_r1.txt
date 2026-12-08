@@ -9,3 +9,19 @@
 ## lenet_fashion
   [llm] slow claude call: 419s
   lenet_fashion trial 0 round 1: feedback acc 0.453, test acc 0.454  (best 0.454)
+  [llm] slow claude call: 369s
+  lenet_fashion trial 1 round 1: feedback acc 0.430, test acc 0.440  (best 0.440)
+  [llm] slow claude call: 378s
+  lenet_fashion trial 2 round 1: feedback acc 0.412, test acc 0.415  (best 0.415)
+
+## lenet_kmnist
+  lenet_kmnist trial 0 round 1: feedback acc 0.167, test acc 0.131  (best 0.131)
+  lenet_kmnist trial 1 round 1: feedback acc 0.105, test acc 0.098  (best 0.098)
+  lenet_kmnist trial 2 round 1: feedback acc 0.218, test acc 0.184  (best 0.184)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet = test accuracy) ===
+provider=claude-cli model=opus prompt=v2  LLM calls=8 cache hits=1  notional API-equivalent cost $4.51
+lenet_mnist by round: 0.511   | random nets: mean 0.11, max 0.19, gradient-trained 0.98
+lenet_fashion by round: 0.437   | random nets: mean 0.12, max 0.20, gradient-trained 0.86
+lenet_kmnist by round: 0.138   | random nets: mean 0.09, max 0.14, gradient-trained 0.85
+logs: results/a2_lenet/claude-cli_opus_1796618567

@@ -1,0 +1,32 @@
+
+## lenet_mnist
+  lenet_mnist trial 0 round 1: feedback acc 0.463, test acc 0.473  (best 0.473)
+  lenet_mnist trial 0 round 2: feedback acc 0.381, test acc 0.385  (best 0.473)
+  lenet_mnist trial 0 round 3: feedback acc 0.506, test acc 0.511  (best 0.511)
+  lenet_mnist trial 0 round 4: feedback acc 0.510, test acc 0.519  (best 0.519)
+  lenet_mnist trial 1 round 1: feedback acc 0.515, test acc 0.528  (best 0.528)
+  lenet_mnist trial 1 round 2: feedback acc 0.609, test acc 0.625  (best 0.625)
+  lenet_mnist trial 1 round 3: feedback acc 0.606, test acc 0.626  (best 0.625)
+  lenet_mnist trial 1 round 4: feedback acc 0.611, test acc 0.628  (best 0.628)
+  lenet_mnist trial 2 round 1: feedback acc 0.511, test acc 0.531  (best 0.531)
+  lenet_mnist trial 2 round 2: feedback acc 0.476, test acc 0.486  (best 0.531)
+  lenet_mnist trial 2 round 3: feedback acc 0.230, test acc 0.222  (best 0.531)
+  lenet_mnist trial 2 round 4: feedback acc 0.549, test acc 0.575  (best 0.575)
+
+## lenet_fashion
+  lenet_fashion trial 0 round 1: feedback acc 0.453, test acc 0.454  (best 0.454)
+  [llm] slow claude call: 381s
+  lenet_fashion trial 0 round 2: feedback acc 0.455, test acc 0.469  (best 0.469)
+  [llm] slow claude call: 191s
+  lenet_fashion trial 0 round 3: feedback acc 0.601, test acc 0.591  (best 0.591)
+  lenet_fashion trial 0 round 4: feedback acc 0.592, test acc 0.580  (best 0.591)
+  lenet_fashion trial 1 round 1: feedback acc 0.430, test acc 0.440  (best 0.440)
+  [llm] slow claude call: 399s
+  lenet_fashion trial 1 round 2: feedback acc 0.454, test acc 0.458  (best 0.458)
+  [llm] slow claude call: 286s
+  lenet_fashion trial 1 round 3: feedback acc 0.600, test acc 0.601  (best 0.601)
+  [llm] slow claude call: 288s
+  lenet_fashion trial 1 round 4: feedback acc 0.594, test acc 0.600  (best 0.601)
+  lenet_fashion trial 2 round 1: feedback acc 0.412, test acc 0.415  (best 0.415)
+  [llm] slow claude call: 351s
+  lenet_fashion trial 2 round 2: feedback acc 0.403, test acc 0.417  (best 0.415)

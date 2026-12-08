@@ -543,6 +543,9 @@ Still to add later: MountainCar for Stage B (needs a new `_eval_mountaincar` bes
 
 ## A2 LeNet write (implemented 2026-12-04; zero-shot run 2026-12-07)
 
+> **Status 2026-12-08:** sonnet is done (4 rounds, all datasets). Opus 4 rounds: mnist done, fashion and kmnist still running.
+> Results are in `README.md`. Next: "A2 small language model" near the end of this file.
+
 The model writes all 2,202 weights of the tiny CNN by hand (`wsp/write_lenet.py`). `fc.weight` is written as
 `[10 classes][8 channels][16 positions]` and reshaped to 10x128, which is easier to count.
 
@@ -623,6 +626,64 @@ PY
 What to look for: compare with random nets (about 0.10, max 0.20) before calling anything a success; check the prediction counts
 for a net that answers one class; and read the summaries and the `fc.weight` values for templates versus filler.
 If a call fails on an output-length limit or replies are cut off (`no parseable JSON`), stop and keep the log.
+
+---
+
+## A2 small language model: text classification on flan-t5-small (new 2026-12-08)
+
+Claude writes the output layer of a classifier on a frozen flan-t5-small (~77M weights): up to 20 weighted vocabulary words plus a
+bias per class (`wsp/write_text.py`). Datasets: AG News, SST-2, DBpedia-14. Feedback uses 2,000 training texts; the score is on test
+texts. Runs on CPU (this machine's torch is CPU-only); T5 features are computed once and cached in `data/t5_features/` (~90 MB).
+
+**Setup** (already installed on this machine; the first use downloads the model and datasets from Hugging Face):
+
+```bash
+cd ~/WSProgramming/wsp_stage_a
+pip install -r requirements.txt                 # adds transformers, datasets, sentencepiece
+export DISABLE_AUTOUPDATER=1
+python -m unittest discover -s tests            # expect: OK
+```
+
+**Free checks** (no Claude calls). The first prints the baselines; the mock writes one label word per class, so it must print the
+"label words" numbers (0.853 / 0.884 / 0.867):
+
+```bash
+python -m wsp.write_text 2>&1 | tee logs/a2text_baselines.txt
+python -m wsp.run_a2 --provider mock --tasks text_agnews text_sst2 text_dbpedia --rounds 1 --trials 1 --out results/a2_mock
+```
+
+**Pilot** (sonnet, 2 calls, includes one feedback prompt). Continue only if it prints accuracies, not `ERROR` or `BLOCKED`. Ignored
+(multi-token) words still use up the 20-word budget; the collect script below counts them.
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks text_dbpedia --rounds 2 --trials 1 --out results/a2_text 2>&1 | tee logs/a2text_sonnet_pilot.txt
+```
+
+**Full runs**, one command at a time, preferably after the opus LeNet run has finished (they share your usage limit). The 4-round
+runs take round 1 from the cache:
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks text_agnews text_sst2 text_dbpedia --rounds 1 --trials 3 --out results/a2_text 2>&1 | tee logs/a2text_sonnet_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks text_agnews text_sst2 text_dbpedia --rounds 4 --trials 3 --out results/a2_text 2>&1 | tee logs/a2text_sonnet_r4.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks text_agnews text_sst2 text_dbpedia --rounds 1 --trials 3 --out results/a2_text 2>&1 | tee logs/a2text_opus_r1.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks text_agnews text_sst2 text_dbpedia --rounds 4 --trials 3 --out results/a2_text 2>&1 | tee logs/a2text_opus_r4.txt
+```
+
+**Collect:**
+
+```bash
+grep -h -A8 "A2 summary" logs/a2text_*.txt
+python - <<'PY'
+import glob, json
+for f in sorted(glob.glob("results/a2_text/*/records.jsonl")):
+    for r in map(json.loads, open(f)):
+        print(f.split("/")[2], r["task"], r["trial"], r["round"], r["status"], "test", r.get("test_score"),
+              "keywords-only", r.get("keyword_test_score"), "ignored", len(r.get("ignored_words", [])))
+PY
+```
+
+**How to read it:** compare with **label words only**, not with chance. A gain on dbpedia (room up to ~0.98) or agnews (up to ~0.90)
+is the result; sst2 has no room above label words. With 872 sst2 texts, differences of a point or two are noise.
 
 ---
 

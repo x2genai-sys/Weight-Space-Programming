@@ -1,0 +1,82 @@
+{
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "rounds": 4,
+ "trials": 3,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "lenet_mnist": {
+   "mean_best_by_round": [
+    0.4960666596889496,
+    0.4960666596889496,
+    0.58706667025884,
+    0.6625666618347168
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.5924999713897705,
+    0.6741999983787537,
+    0.7210000157356262
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.11099499948322773,
+   "random_baseline_max": 0.18629999458789825,
+   "trained_reference": 0.9833399891853333
+  },
+  "lenet_fashion": {
+   "mean_best_by_round": [
+    0.3068999946117401,
+    0.36026666561762494,
+    0.3837000032265981,
+    0.4106000065803528
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.34060001373291016,
+    0.4503999948501587,
+    0.4408000111579895
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.11778500080108642,
+   "random_baseline_max": 0.1972000002861023,
+   "trained_reference": 0.8623800158500672
+  },
+  "lenet_kmnist": {
+   "mean_best_by_round": [
+    0.2081000010172526,
+    0.22439999878406525,
+    0.22839999695618948,
+    0.23986666401227316
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.2409999966621399,
+    0.24639999866485596,
+    0.2321999967098236
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.09116000011563301,
+   "random_baseline_max": 0.14339999854564667,
+   "trained_reference": 0.8495200037956238
+  }
+ }
+}

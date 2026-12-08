@@ -8,7 +8,7 @@ actually running the network.
 | Stage | Paper analog | What it tests |
 |---|---|---|
 | **A1 read**  | Exp 1 | Name the task / dataset a network was trained on, from raw weights as text |
-| **A2 write** | Exp 5 | Hand-write weights from a spec (XOR, circle, CartPole); optional feedback rounds = forward-pass budget |
+| **A2 write** | Exp 5 | Hand-write weights from a spec (2D tasks, CartPole, a tiny CNN, the output layer on a small language model); optional feedback rounds = forward-pass budget |
 
 ## Setup
     pip install -r requirements.txt          # torch/torchvision only needed for the LeNet suite
@@ -90,7 +90,7 @@ For multi-round A2 (`--rounds > 1`) each re-run advances every trial by one roun
 * The paper's networks, prompts and answer keys are public (CC BY 4.0), so newer models may have seen them. Prefer
   your own freshly trained nets, and keep the shuffled-weights control in mind (Turing Institute note).
 
-## Status and next steps (Claude only, as of 2026-12-04)
+## Status and next steps (Claude only, as of 2026-12-08)
 
 Scope for now: Claude models via `claude-cli` (sonnet, opus). Gemini and local Qwen were only used for early plumbing
 checks (Qwen3-Coder-30B: A1 near chance at 25-33%; see `results/analysis/circle2d_experiment_summary.md` for its A2 circle runs).
@@ -259,7 +259,7 @@ Reference points for the same architectures:
   not an estimate.
 * The full v2 runs (3 trials, 6 rounds, both models) were not run. v1 and v2 numbers come from different prompts: do not pool them.
 
-### A2 write, LeNet (run 2026-12-07; prompt v2, 3 trials per task, zero-shot)
+### A2 write, LeNet (run 2026-12-07/08; prompt v2, 3 trials per task)
 
 Tasks `lenet_mnist`, `lenet_fashion`, `lenet_kmnist`: write all 2,202 weights of the tiny CNN used in A1. Feedback and choice of the
 best attempt use 2,000 fixed training images; the reported score is accuracy on the 10,000 test images (chance 0.10).
@@ -268,17 +268,48 @@ best attempt use 2,000 fixed training images; the reported score is accuracy on 
 |---|---:|---:|---:|
 | random nets, mean / max of 20 | 0.11 / 0.19 | 0.12 / 0.20 | 0.09 / 0.14 |
 | gradient-trained, 10 epochs (`nets_lenet_e10`, mean of 5) | 0.98 | 0.86 | 0.85 |
-| sonnet, round 1 (mean of 3; per trial) | 0.496 (0.31, 0.62, 0.56) | 0.307 (0.31, 0.33, 0.28) | 0.208 (0.20, 0.20, 0.23) |
-| opus, round 1 (**partial**, run still going) | 0.51 (0.47, 0.53, 0.53) | trial 0 only: 0.454 | not yet |
-| sonnet / opus, 4 rounds (feedback) | not run | not run | not run |
+| sonnet, round 1 | 0.496 | 0.307 | 0.208 |
+| sonnet, best after 4 rounds | **0.663** | **0.411** | **0.240** |
+| opus, round 1 | 0.511 | 0.437 | 0.138 |
+| opus, best after 4 rounds | **0.574** | running (1 of 3 trials done: 0.591) | not yet |
 
-* Both models write nets clearly better than random (random max 0.20) without running them: mnist 0.3 to 0.6. They are far from the
-  gradient-trained 0.98, so unlike the easy 2D tasks this one has headroom for feedback to show a benefit.
-* Sonnet's order is mnist > fashion > kmnist. With 3 trials the spread within a task (0.31 to 0.62 on mnist) is as large as the gaps
-  between models, so there is no model comparison yet.
-* Some opus calls are slow (190 to 420 s), hence `--claude-timeout 1800`.
-* **New experiment: 4 rounds (3 rounds of feedback).** `--rounds 4` reuses the round-1 replies from the cache and adds three feedback
-  rounds. Commands: `commands.md`, "A2 LeNet write, 4 rounds". Fill the last table row when done.
+Best-so-far by round (mean of 3 trials) and per-trial finals:
+
+| Model, task | Round 1 → 2 → 3 → 4 | Finals |
+|---|---|---|
+| sonnet mnist | 0.496 → 0.496 → 0.587 → 0.663 | 0.59, 0.67, 0.72 |
+| sonnet fashion | 0.307 → 0.360 → 0.384 → 0.411 | 0.34, 0.45, 0.44 |
+| sonnet kmnist | 0.208 → 0.224 → 0.228 → 0.240 | 0.24, 0.25, 0.23 |
+| opus mnist | 0.511 → 0.543 → 0.556 → 0.574 | 0.52, 0.63, 0.57 |
+
+* **Feedback helps, by a modest amount**: for sonnet +0.17 (mnist), +0.10 (fashion) and +0.03 (kmnist); for opus +0.06 on mnist.
+  All stay far below gradient training.
+* Single revisions are often worse than the previous attempt (opus mnist trial 2 fell to 0.22 in round 3); the gain comes from
+  keeping the best of several tries as much as from steady improvement.
+* No model ranking: sonnet ends higher on mnist, but the per-trial ranges (0.59-0.72 vs 0.52-0.63) overlap with n=3.
+* **kmnist is close to the floor** (opus round 1, 0.138, is below the best of 20 random nets). Its feedback accuracy runs above test
+  accuracy already at round 1, so that gap is not by itself a sign of overfitting.
+
+### A2 write, small language model (added 2026-12-08; no Claude runs yet)
+
+Tasks `text_agnews` (4 topics), `text_sst2` (sentiment), `text_dbpedia` (14 kinds) in `wsp/write_text.py`. The network is a frozen
+**flan-t5-small (~77M weights)**. The programmer does not write those; it writes the **output layer over named vocabulary words**:
+at most 20 (word, weight) pairs and a bias per class, applied to T5's standardized log-probability of each word as its first
+answer word. Words that are not a single T5 token are ignored and reported back in the feedback.
+
+Reference points measured here (test accuracy, no LLM programmer; `logs/a2text_baselines.txt`):
+
+| | agnews | sst2 | dbpedia |
+|---|---:|---:|---:|
+| test texts | 7,600 | 872 (validation split) | 7,600 (sample of 70,000) |
+| random word lists, mean / max of 20 | 0.22 / 0.31 | 0.52 / 0.85 | 0.08 / 0.16 |
+| **label words only** (one word per class; the bar to beat) | 0.853 | 0.884 | 0.867 |
+| gradient-trained linear head on T5's 512 features (8,000 texts) | 0.903 | 0.880 | 0.982 |
+| label words as plain keywords, no T5 | 0.279 | 0.509 | 0.484 |
+
+* The small model does most of the work, so a high score alone says nothing. A result counts only as the **gain over label words**.
+* Headroom: dbpedia about 0.11, agnews about 0.05, **sst2 none** (keep sst2 as a sanity check; random lists reach 0.85 there).
+* Each run also scores the written word lists as keyword counting without T5, to separate the programmer's word knowledge from T5.
 
 ### Caveats on the results so far
 * The sonnet shuffle control on 2D is not clean; report the drop, not the raw number. The opus control is clean.
@@ -290,9 +321,11 @@ best attempt use 2,000 fixed training images; the reported score is accuracy on 
 ### Not done yet
 1. **Label-permutation control** for LeNet (Ahmed): train nets whose class order is permuted. Needs `--label-perm` in `wsp/make_lenet.py`.
 2. **A2 on harder 2D tasks, full v2 runs** (3 trials, 6 rounds, both models): only the sonnet 1-trial pilot exists.
-   **A2 LeNet write**: zero-shot done for sonnet, opus partial; 4-round feedback runs next (`commands.md`).
+   **A2 LeNet write**: sonnet 4 rounds done; opus 4 rounds done on mnist, fashion and kmnist still running (2026-12-08).
+   **A2 text (flan-t5-small)**: code and baselines done, Claude runs not started.
 3. **Neuron-permutation control** for A1 (not implemented).
 4. **Stage B** (MountainCar fix): no runner yet.
+5. **A1 read on a small language model**: not implemented (A1 covers the 2D and LeNet nets only).
 
 ### Next steps (in order)
 The LeNet dataset-naming task has now failed in five different framings, so more variants of the same prompt are low value. Priorities:
@@ -308,8 +341,8 @@ The LeNet dataset-naming task has now failed in five different framings, so more
      the baseline did not move with 10 epochs, so size or architecture is the lever, not epochs.
    * *Break the "mnist" default* by balancing the prompt (answer-order randomisation, or hide the names and ask a descriptive question)
      and by adding the label-permutation control above.
-3. **Run the A2 LeNet 4-round feedback runs** (zero-shot is done), then MountainCar. The full v2 runs of the harder 2D tasks can follow if a variance
-   estimate is needed.
+3. **Let the opus LeNet run finish, then run the A2 text tasks** (`commands.md`, "A2 small language model"), then MountainCar. The full v2
+   runs of the harder 2D tasks can follow if a variance estimate is needed.
 4. **Neuron-permutation control** for 2D A1 (function-preserving), to show the 2D reading is of function and not of unit order.
 5. **Opus effort setting**: try an effort flag through `--claude-args` on the 2D hidden-options run, where opus and sonnet are close.
 6. Housekeeping: add `.wsp_cache*/`, `__pycache__/`, `*:Zone.Identifier`, `data/`, `debug_run.py`, `test.py` and `temp.txt` to `.gitignore`,

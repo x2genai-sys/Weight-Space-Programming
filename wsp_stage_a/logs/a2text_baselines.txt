@@ -1,0 +1,3 @@
+text_agnews   test n=7600  label words 0.853  trained linear head 0.903  random lists mean 0.218 max 0.307  label words as keywords 0.279
+text_sst2     test n=872  label words 0.884  trained linear head 0.880  random lists mean 0.515 max 0.853  label words as keywords 0.509
+text_dbpedia  test n=7600  label words 0.867  trained linear head 0.982  random lists mean 0.075 max 0.160  label words as keywords 0.484

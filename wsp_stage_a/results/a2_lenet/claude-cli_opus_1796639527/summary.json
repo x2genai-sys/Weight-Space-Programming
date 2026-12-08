@@ -1,0 +1,34 @@
+{
+ "provider": "claude-cli",
+ "model": "opus",
+ "rounds": 4,
+ "trials": 3,
+ "prompt_version": 2,
+ "complete": false,
+ "tasks": {
+  "lenet_mnist": {
+   "mean_best_by_round": [
+    0.5109000007311503,
+    0.5431333382924398,
+    0.555733342965444,
+    0.5738000075022379
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.5185999870300293,
+    0.628000020980835,
+    0.5748000144958496
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.11099499948322773,
+   "random_baseline_max": 0.18629999458789825,
+   "trained_reference": 0.9833399891853333
+  }
+ }
+}

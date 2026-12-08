@@ -1,7 +1,8 @@
 """Offline stand-ins used to validate the harness without any API calls.
 
 mock_read  : random guess among VALID_ANSWERS (a chance-level baseline).
-mock_write : hand-compiled 'oracle' weights for xor2d and cartpole, random for the rest.
+mock_write : hand-compiled 'oracle' weights for xor2d and cartpole, a trained net for LeNet, label words for text,
+             random for the rest.
              (If the oracle scores ~1.0 the evaluation pipeline is wired correctly.)
 """
 from __future__ import annotations
@@ -12,6 +13,7 @@ import re
 import numpy as np
 
 from . import write_lenet as lenet
+from . import write_text as text_tasks
 from .make_nets import load_net
 from .nets import init_mlp
 from .write_tasks import TASKS, compact_json
@@ -40,6 +42,8 @@ def oracle_state(task: str):
 def mock_write(prompt: str) -> str:
     m = re.search(r"TASK:\s*(\w+)", prompt)
     task = m.group(1) if m else "xor2d"
+    if task in text_tasks.TEXT_TASKS:  # one label word per class: should reproduce the "label words only" baseline
+        return f"(mock)\n```json\n{text_tasks.compact_json(text_tasks.label_word_state(task))}\n```"
     if task in lenet.LENET_TASKS:  # a trained net if one is on disk (checks format and scorer end to end), else random
         files = lenet.reference_files(task)
         state = load_net(files[0])[0] if files else lenet.init_state(np.random.default_rng(0))

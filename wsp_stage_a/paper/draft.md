@@ -81,6 +81,13 @@ There is no consistent model ranking with 3 trials.
 there). Mechanical neighbour expansion adds nothing over label words. The same words used as plain keywords score far lower, so
 the result needs both the written words and T5.
 
+
+[Draft Text] The output-layer experiment provides a mixed but informative result. On DBpedia-14, Sonnet's mean test accuracy improves from 0.916 after one round to 0.945 best-so-far after four rounds, compared with 0.867 for the label-words baseline. All three trials improve, and the final result remains below the trained linear head (0.982). On AG News, the corresponding improvement is smaller (0.868 to 0.873), while on SST-2 it reaches 0.880, slightly below the label-words baseline (0.884). Thus, feedback-based output-layer writing is most effective on DBpedia-14 in these experiments, rather than providing a consistent advantage across datasets.
+
+Using the written words as plain keywords without T5 produces substantially lower accuracy (0.788 on DBpedia-14, 0.587 on AG News, and 0.570 on SST-2 after four rounds). Mechanical neighbour expansion provides no improvement over the label-words baseline. These controls suggest that the results depend on the interaction between the selected words and the frozen T5 model, rather than on the words alone.
+
+
+
 ## 4. Limitations
 
 * One model family, closed models, no temperature control, effort setting not recorded.

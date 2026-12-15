@@ -1,0 +1,100 @@
+{
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "rounds": 4,
+ "trials": 3,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "text_agnews": {
+   "mean_best_by_round": [
+    0.8679385964912281,
+    0.8729824561403509,
+    0.8729824561403509,
+    0.8729824561403509
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.8697368421052631,
+    0.8739473684210526,
+    0.8752631578947369
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.2175263157894737,
+   "random_baseline_max": 0.3075,
+   "trained_reference": 0.9027631578947368,
+   "label_word_baseline": 0.8528947368421053,
+   "per_trial_keyword_control": [
+    0.5705263157894737,
+    0.5809210526315789,
+    0.6106578947368421
+   ]
+  },
+  "text_sst2": {
+   "mean_best_by_round": [
+    0.8738532110091742,
+    0.875382262996942,
+    0.875382262996942,
+    0.8799694189602447
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.8830275229357798,
+    0.8784403669724771,
+    0.8784403669724771
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.5146788990825687,
+   "random_baseline_max": 0.8532110091743119,
+   "trained_reference": 0.8795871559633027,
+   "label_word_baseline": 0.8841743119266054,
+   "per_trial_keyword_control": [
+    0.5814220183486238,
+    0.5630733944954128,
+    0.5653669724770642
+   ]
+  },
+  "text_dbpedia": {
+   "mean_best_by_round": [
+    0.9164912280701755,
+    0.9233771929824561,
+    0.9437719298245614,
+    0.9452631578947367
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.9452631578947368,
+    0.9418421052631579,
+    0.9486842105263158
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.07548026315789472,
+   "random_baseline_max": 0.16013157894736843,
+   "trained_reference": 0.9823684210526316,
+   "label_word_baseline": 0.8671052631578947,
+   "per_trial_keyword_control": [
+    0.7828947368421053,
+    0.7786842105263158,
+    0.8019736842105263
+   ]
+  }
+ }
+}

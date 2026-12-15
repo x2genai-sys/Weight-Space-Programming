@@ -112,6 +112,9 @@ class LLM:
         self.cache_hits = 0
         self.notional_cost = 0.0   # claude-cli only: what the calls would have cost at API prices
         self.pending: list = []    # manual only
+        self.last_meta = None      # provenance of the last reply: model ids, CLI version, UTC time (claude-cli only)
+        self._call_meta = None
+        self._cli_version = None
         if provider not in ("mock", "manual"):
             os.makedirs(cache_dir, exist_ok=True)
 
@@ -132,18 +135,32 @@ class LLM:
             with open(path) as f:
                 entry = json.load(f)
             # the text match also catches blocks that older versions cached as ordinary answers
+            self.last_meta = entry.get("provenance")  # None for replies cached before provenance was kept
             if entry.get("blocked") or (self.provider == "claude-cli" and _BLOCKED_REPLY.match(entry["text"])):
                 raise Blocked(entry["text"], entry.get("meta"))
             return entry["text"]
+        self._call_meta = None
         try:
             text = self._with_retries(prompt, system, temperature)
         except Blocked as e:  # remember it, so a re-run does not send the same blocked prompt again
+            self.last_meta = self._call_meta
             with open(path, "w") as f:
-                json.dump({"model": self.model, "text": e.text, "blocked": True, "meta": e.meta}, f)
+                json.dump({"model": self.model, "text": e.text, "blocked": True, "meta": e.meta,
+                           "provenance": self._call_meta}, f)
             raise
+        self.last_meta = self._call_meta
         with open(path, "w") as f:
-            json.dump({"model": self.model, "text": text}, f)
+            json.dump({"model": self.model, "text": text, "provenance": self._call_meta}, f)
         return text
+
+    def cli_version(self) -> str:
+        if self._cli_version is None:
+            try:
+                self._cli_version = subprocess.run([self.claude_bin, "--version"], capture_output=True, text=True,
+                                                   timeout=60, env=scrubbed_claude_env(self.keep_api_key)).stdout.strip()
+            except Exception as e:  # noqa: BLE001 - provenance must never break a run
+                self._cli_version = f"unknown ({type(e).__name__})"
+        return self._cli_version
 
     # ------------------------------------------------------------ manual mode
     def _manual(self, prompt: str, sample_idx: int) -> str:
@@ -272,6 +289,11 @@ class LLM:
         if obj.get("is_error") and not blocked:
             raise RuntimeError(f"claude reported an error: {str(obj.get('result'))[:400]}")
         self.notional_cost += float(obj.get("total_cost_usd") or 0.0)
+        # Provenance: the alias (--model opus) can point at different snapshots over time, and the CLI's system prompt
+        # changes between versions. Both were invisible when the 2026-12-15 LeNet resample came out much worse.
+        self._call_meta = dict(model_ids=sorted((obj.get("modelUsage") or {}).keys()), cli_version=self.cli_version(),
+                               utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                               cost_usd=obj.get("total_cost_usd"), duration_ms=obj.get("duration_ms"))
         if blocked:
             raise Blocked(str(result), {k: v for k, v in obj.items() if k != "result"})
         return result

@@ -4,7 +4,7 @@
  "rounds": 4,
  "trials": 3,
  "prompt_version": 2,
- "complete": false,
+ "complete": true,
  "tasks": {
   "text_agnews": {
    "mean_best_by_round": [
@@ -64,6 +64,36 @@
     0.5814220183486238,
     0.5630733944954128,
     0.5653669724770642
+   ]
+  },
+  "text_dbpedia": {
+   "mean_best_by_round": [
+    0.9164912280701755,
+    0.9233771929824561,
+    0.9437719298245614,
+    0.9452631578947367
+   ],
+   "scored_trials_by_round": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "per_trial_final": [
+    0.9452631578947368,
+    0.9418421052631579,
+    0.9486842105263158
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.07548026315789472,
+   "random_baseline_max": 0.16013157894736843,
+   "trained_reference": 0.9823684210526316,
+   "label_word_baseline": 0.8671052631578947,
+   "per_trial_keyword_control": [
+    0.7828947368421053,
+    0.7786842105263158,
+    0.8019736842105263
    ]
   }
  }

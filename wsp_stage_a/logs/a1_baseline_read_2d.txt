@@ -1,0 +1,3 @@
+2d: 40 nets, 4 classes, chance 0.25
+  value-stats (same on all controls)     nearest centroid 1.000   1-NN 0.950
+  function (ceiling, not a weight reader) 1.000

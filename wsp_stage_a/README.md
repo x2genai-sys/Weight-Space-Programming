@@ -26,6 +26,13 @@ actually running the network.
 
 * **2d suite**: four same-shape MLPs (2-16-16-1, 337 weights): XOR, circle, spiral, sine. Chance = 25%.
 * **lenet suite**: same tiny CNN (2,202 weights, ~14k tokens as text) trained on MNIST / FashionMNIST / KMNIST. Chance = 33%.
+* **tab suite** (added 2026-12-15): same-shape MLPs (8-16-16-1) with 8 *named* inputs (age, income, debt, ...), four credit-style
+  tasks that use different inputs (`wsp/datatab.py`). `python -m wsp.make_nets --suite tab --n 10 --out nets_tab` (~1 min).
+  `--input-names real|hidden|permuted` tests whether reading depends on the meaning of the inputs. Chance = 25%.
+* Controls: `--shuffle tensor` (permute each tensor's entries), `--shuffle neuron` (C1: permute hidden units consistently, same
+  function), `--shuffle readout` (C2: permute the last layer's columns, same values, different function; each record's `computes`
+  field says which task the rewired net now matches). C1/C2 work for the MLP suites (2d, tab).
+* Free no-LLM readers for comparison: `python -m wsp.baseline_read --suite 2d|tab`.
 * `--hidden-options` hides the candidate list (closer to the paper's setup; answers are alias-matched).
 * Smoke-test the LeNet plumbing without downloads: `python -m wsp.make_nets --suite lenet --fake-data` (random data, meaningless accuracy).
 
@@ -90,17 +97,21 @@ For multi-round A2 (`--rounds > 1`) each re-run advances every trial by one roun
 * The paper's networks, prompts and answer keys are public (CC BY 4.0), so newer models may have seen them. Prefer
   your own freshly trained nets, and keep the shuffled-weights control in mind (Turing Institute note).
 
-## Status and next steps (Claude only, as of 2026-12-08)
+## Status and next steps (Claude only, as of 2026-12-15; results frozen at git tag `stage-a-freeze-2026-12-15`)
 
 Scope for now: Claude models via `claude-cli` (sonnet, opus). Gemini and local Qwen were only used for early plumbing
 checks (Qwen3-Coder-30B: A1 near chance at 25-33%; see `results/analysis/circle2d_experiment_summary.md` for its A2 circle runs).
-Exact commands for every step, in run order, are in `wsp_stage_a/commands.md` (see the section "Next experiments: step-by-step run order").
+Exact commands for every step, in run order, are in `wsp_stage_a/commands.md`; the current plan is its last section, "Next experiments after the 2026-12-15 results".
 
 ### Done
 * Harness: `claude-cli` provider (empty temp dir, no tools, no MCP, user settings ignored, monotonic timeouts, caching),
   `check_claude`, `--shuffle tensor` control, `--hidden-options`, mock oracles (XOR 1.00, CartPole 1.00).
 * 40 trained 2D nets in `nets/2d` (10 each: xor / circle / spiral / sine); 15 trained LeNets in `nets/lenet` (5 per dataset, 3 epochs) and 15 better-trained LeNets in `nets_lenet_e10` (10 epochs).
 * LeNet fixes 1-3 (commands steps 15-19) have been run: 10-epoch nets, `--view scaled`, binary tasks via `--classes`.
+* A2: 2D/CartPole, harder 2D, LeNet (4 rounds, noise control, resampling control) and T5 output layer (both models, 4 rounds).
+* Added 2026-12-15 for the next block: provenance per call (model id, CLI version, time), `run_a2 --first-trial`, A1 controls
+  `--shuffle neuron` (C1) and `--shuffle readout` (C2), the named-input `tab` suite (`nets_tab/`, `--input-names`),
+  `wsp/baseline_read.py` and `wsp/control_text_search.py`.
 
 ### A1 read, 2D suite (chance 25%, n=40, 95% CI roughly +/-0.14)
 
@@ -125,6 +136,11 @@ Per class (xor / circle / spiral / sine, of 10):
   "spiral" when structure is destroyed (23 of 40 answers).
 * **Sonnet shuffled stays at 42.5%**, mostly from xor (8/10 survives shuffling), so sonnet partly uses surface cues.
 * Opus is not better than sonnet on normal weights (2 nets apart, within noise), but it is cleaner under the control.
+* **No-LLM reader (added 2026-12-15, `logs/a1_baseline_read_2d.txt`)**: a leave-one-out nearest centroid on per-tensor value
+  statistics (mean, sd, mean |w|, max |w|, share > 0, 5 quantiles per tensor) names **40/40** nets. These statistics are
+  *identical* in the tensor-shuffled control, so a reader that used only them would also score ~100% on shuffled nets. Opus falls
+  to 22.5% there, so opus is not reading value statistics; it needs the structure. Sonnet's 42.5% leaves room for partial use.
+  It also means the shuffled control cannot show *how* a model reads; the C1/C2 controls in "Next experiments" can.
 * **Hidden options: both models drop about 15-20 points (to 57.5% / 60%), still well above chance.** The earlier worry about an
   alias-matching gap is resolved: all 18 unparsable answers (sonnet 10, opus 8) are not parser failures. The model answered
   "two moons" (a task that is not in the candidate list), 15 of them for sine nets and 3 for spiral. The sine boundary looks like
@@ -298,9 +314,30 @@ Best-so-far by round (mean of 3 trials) and per-trial finals:
 **Control: random tweaks instead of Claude's revisions** (`wsp/control_tweaks.py`, `logs/a2lenet_control_tweaks.txt`). Same round-1
 net, same 3 extra evaluations on the feedback images, Gaussian noise (0.1, 0.3 or 1.0 x each tensor's sd), 20 seeds. The best noise
 scale gains at most 0.04 over round 1 (sonnet mnist 0.496 → 0.532), and Claude's 4-round result is above it on all six model/dataset
-pairs. So the revisions are directed. This is a weak optimiser, and it does not test against 4 independent zero-shot samples.
+pairs. So the revisions are directed. This is a weak optimiser.
 
-### A2 write, small language model (added 2026-12-08; no Claude runs yet)
+**Control: 4 independent zero-shot samples instead of 4 rounds** (sonnet, run 2026-12-15, `results/a2_lenet_resample`,
+`logs/a2lenet_sonnet_resample.txt`; 9 new samples per dataset, trials 3-11, 27 calls, $2.72 notional). Each of the 3 original trials
+is grouped with 3 new samples; the best of 4 is picked on the feedback images and scored on test (an invalid reply scores 0).
+
+| sonnet, test accuracy | mnist | fashion | kmnist |
+|---|---:|---:|---:|
+| best of 4 independent samples | 0.496 | 0.307 | 0.208 |
+| best after 4 feedback rounds | **0.663** | **0.411** | **0.240** |
+| zero-shot mean, trials 0-2 (2026-12-04, CLI 2.1.336) | 0.496 | 0.307 | 0.208 |
+| zero-shot mean, trials 3-11 (2026-12-15, CLI 2.1.337) | 0.161 (2 invalid) | 0.105 (1 invalid) | 0.087 (1 invalid) |
+
+* Feedback beats resampling on all three datasets, but **the comparison is confounded**: the 27 new samples are much worse than the
+  3 old ones. In every group the best of 4 is the old sample. In fashion and kmnist the 3 old samples are exactly the top 3 of 12;
+  if the samples were exchangeable that would happen with probability 1/220 each.
+* What is the same: the prompt (identical hash), the model id (`claude-sonnet-5-5` in the session transcripts) and the strategy (all
+  12 replies build stroke detectors in conv1 and per-class 4x4 templates in fc). What differs: the date and the Claude Code version
+  (2.1.336 -> 2.1.337, which can change the system prompt). Many new nets predict one class (test ~0.10), i.e. the same plan is
+  executed less carefully. Cause unknown.
+* Consequences: (1) compare conditions only **within one session**; (2) provenance is now recorded (model id, CLI version and time
+  for every call, in the cache entry and in each record); (3) the clean control is step N4 below.
+
+### A2 write, small language model (added 2026-12-08; Claude runs 2026-12-11/15)
 
 Tasks `text_agnews` (4 topics), `text_sst2` (sentiment), `text_dbpedia` (14 kinds) in `wsp/write_text.py`. The network is a frozen
 **flan-t5-small (~77M weights)**. The programmer does not write those; it writes the **output layer over named vocabulary words**:
@@ -321,43 +358,106 @@ Reference points measured here (test accuracy, no LLM programmer; `logs/a2text_b
 * Headroom: dbpedia about 0.11, agnews about 0.05, **sst2 none** (keep sst2 as a sanity check; random lists reach 0.85 there).
 * Each run also scores the written word lists as keyword counting without T5, to separate the programmer's word knowledge from T5.
 
+**Claude results** (prompt v2, 3 trials, test accuracy of the best attempt picked on 2,000 feedback texts; no invalid or blocked
+replies in any run; `results/a2_text`, `logs/a2text_{sonnet,opus}_r{1,4}.txt`; opus 4 rounds $1.45 notional):
+
+| | agnews | sst2 | dbpedia |
+|---|---:|---:|---:|
+| label words only (the bar) | 0.853 | 0.884 | 0.867 |
+| sonnet round 1 | 0.868 | 0.874 | 0.916 |
+| sonnet best after 4 rounds | 0.873 | 0.880 | **0.945** |
+| opus round 1 | 0.856 | 0.876 | 0.921 |
+| opus best after 4 rounds | 0.871 | 0.875 | **0.944** |
+| gradient-trained linear head | 0.903 | 0.880 | 0.982 |
+| non-LLM search from label words, 4 evaluations (5 seeds) | 0.855 | 0.881 | 0.869 |
+| non-LLM search, 300 evaluations | 0.874 | 0.877 | 0.904 |
+| same word lists as plain keywords, no T5 (sonnet / opus, 4 rounds) | 0.587 / 0.470 | 0.570 / 0.541 | 0.788 / 0.727 |
+
+DBpedia by round (mean best-so-far): sonnet 0.916 -> 0.923 -> 0.944 -> 0.945, opus 0.921 -> 0.935 -> 0.940 -> 0.944.
+
+* **DBpedia is a real result**: +0.05 over label words zero-shot, +0.08 after 3 rounds of feedback, i.e. about 70% of the gap to the
+  gradient-trained head ((0.945 - 0.867) / (0.982 - 0.867)). All 6 per-trial finals are 0.941-0.949.
+* **AG News: small gain** (+0.02 after feedback, ~40% of a gap of only 0.05). **SST-2: none** (as expected; no headroom).
+* **Equal-budget search does not get there** (`wsp/control_text_search.py`, `logs/a2text_search_control.txt`): a hill-climber that
+  adds T5-neighbour words and tweaks weights, starting from label words, gains +0.002 with Claude's budget of 4 evaluations. At 300
+  evaluations it matches Claude's 4 rounds on AG News (0.874) but stays below Claude's *zero-shot* lists on DBpedia (0.904 vs
+  0.916-0.921). On DBpedia the gain comes from what the programmer knows about words and classes, not from feedback-driven search alone.
+* The two models are indistinguishable after feedback. Sonnet's lists work better as plain keywords without T5 (0.79 vs 0.73 on
+  DBpedia), opus's lists lean more on T5, but both end at the same accuracy with T5.
+* Feedback adds about +0.03 on DBpedia (round 1 to 4), similar in size to LeNet. As on LeNet, single revisions sometimes go down.
+* Superseded partial runs: `results/a2_text/claude-cli_opus_1796713219` and `_1796713663` (interrupted); later folders repeat
+  the same cached replies.
+
 ### Caveats on the results so far
 * The sonnet shuffle control on 2D is not clean; report the drop, not the raw number. The opus control is clean.
+* **Session drift**: the same prompt and model id gave much worse LeNet nets on 2026-12-15 than on 2026-12-04 (see the resampling
+  control). Numbers from different sessions are not directly comparable; run the conditions you compare back to back. Records written
+  after 2026-12-15 carry `provenance` (model ids, CLI version, UTC time); older ones do not.
+* The tensor-shuffle control keeps every tensor's value statistics, which alone name all 40 2D nets; it rules out value-statistics
+  reading only for a model that falls to chance on it (opus). Use the C1/C2 controls for anything finer.
 * Only one sample per net (cache makes reruns identical; no temperature control through the CLI), so no variance estimate.
   The A1 repeat runs (old step 13) were dropped as not worth the time. The LeNet results are n=15, so CIs are wide.
 * The paper's nets, prompts and answers are public, so contamination cannot be ruled out; our nets are freshly trained.
 * Notional cost: opus 2D hidden $6.96, opus 2D shuffled $5.52, opus LeNet $1.97 per 15-net run.
 
+### No-LLM references added 2026-12-15 (free, no Claude calls)
+* `python -m wsp.baseline_read --suite 2d|tab`: value-statistics reader (the eligibility check below), input-layer reader (tab),
+  function ceiling. 2D: value-stats 40/40. Tab: value-stats 62.5% (25/40), input-layer 100%.
+* `python -m wsp.control_text_search`: equal-budget non-LLM search on the T5 word lists (table above).
+
+### Literature scan (2026-12-15): what others did and what it changes here
+The field moved fast since the original post (Nov 2026). Summaries come from delegated reads of the arXiv HTML pages (parts of the
+longer papers were only summarised by the fetch tool) and are not checked against the PDFs.
+
+| Work | Networks / tasks | Models, access | What matters for us |
+|---|---|---|---|
+| Goworek et al. 2611.21449 | games, programs compiled to weights | frontier LLMs, native | Reading works through a meaningful input layer; layout recovered, mechanics missed |
+| Ahmed 2611.08070 | CNNs, dataset naming | Opus 5.5, native | Famous-dataset prior, label-permutation and shuffle controls (our LeNet result matches) |
+| Kumar & Najan 2611.29120 (C2) | 4-8-3 MLPs, size ladder 67-4,099 params, Schürholt CNN zoos | GPT-6.1 Sol (CLI, no tools), Qwen3.8-27B | **C1** = hidden-unit permutation (same function); **C2** = permute the readout's columns (same per-tensor values, new function). Eligibility: E1 a C2-invariant predictor must beat a constant; E2 C2 must really change the function; E3 attested reader. Frontier reader 1.000 on original, permuted and rewired nets |
+| WeightBench 2611.18553 | 42 tasks, 2K-param policies to 7B LMs: read, fix, write, infeasibility, compression | Claude Opus/Sonnet/Haiku 5.5, GPT-6.1-sol, DeepSeek; code sandbox, forward passes banned | Writing control policies works (Opus 0.83 on write track); infeasibility detection at chance (~0.49); LM patching and data-free compression fail. Two samples per task |
+| OpenWSP 2611.36676 | 152 tasks on 360M-1.7B open LMs, weights disguised by function-preserving permutations | 11 agents, Python + metered forward passes | No-weights baseline for read tasks; budgets 10/25/50 passes; weak models often return the unedited model; bootstrap CIs |
+| WEBench 2611.37841 | 210 tasks, 10 operations, nets up to ~400K learned params | GPT-6 Astra with tools; 7 models on a 30-instance subset | 83% pass; failures concentrate on learned weights with unseen data; dominant failure = an unchecked false assumption |
+| Tractor 2611.21958 | 253-param steering net, sim + real tractor | GPT-6 Astra, Claude Fable 5.1, native, 25 evals | Equal-budget (1+1)-ES baseline; **writing from zero beat repairing** a mis-tuned net; one session per model |
+| WSP without transformers 2611.22055 | LLM-written fact tables for ARC QA | Opus 5.5, GPT-6.1 Sol, Astra | Baselines to beat: BM25 over the writer's own text, same-size GD model |
+| Weight Oracles 2610.07334 | ~2K-param toy transformers, backdoor audit | fine-tuned Qwen2.5-3B + external computation | A small learned detector on the same data is the missing baseline; scaling is the open problem |
+
+What this means for this repo:
+1. **Our tensor-shuffle control is not enough.** It keeps each tensor's value statistics, and those alone name 40/40 2D nets. Use C1
+   (should not hurt) and C2 (should change the answer *to what the rewired net computes*), and report the value-stats reader as E1.
+2. **Reading needs a meaningful input layer.** All published reading successes have one; our LeNet naming (pixels) failed five ways.
+   Test this directly with named tabular inputs, with names hidden and names permuted as controls.
+3. **Writing must be compared with equal-budget non-LLM search and with resampling.** Done for T5 (search) and partly for LeNet
+   (noise tweaks; resampling confounded by the session shift).
+4. **Provenance and same-session comparisons.** Benchmarks fix seeds and record versions; our resample shows why.
+5. **Repair vs write-from-scratch** is open (the tractor result rests on one session per model). It is the natural Stage B.
+6. Most benchmarks give agents tools and forward passes. We stay native (no tools, feedback only through our scorer), which is the
+   original "Sparks" setting and the tractor setting; say so when comparing numbers.
+
 ### Not done yet
-1. **Label-permutation control** for LeNet (Ahmed): train nets whose class order is permuted. Needs `--label-perm` in `wsp/make_lenet.py`.
-2. **A2 on harder 2D tasks, full v2 runs** (3 trials, 6 rounds, both models): only the sonnet 1-trial pilot exists.
-   **A2 LeNet write**: 4 rounds done for sonnet and opus (2026-12-08).
-   **A2 text (flan-t5-small)**: code and baselines done, Claude runs not started.
-3. **Neuron-permutation control** for A1 (not implemented).
-4. **Stage B** (MountainCar fix): no runner yet.
-5. **A1 read on a small language model**: not implemented (A1 covers the 2D and LeNet nets only).
+1. **Label-permutation control** for LeNet (Ahmed). Low priority now: LeNet naming is closed as a negative result.
+2. **Stage B** (repair): no runner yet. Planned as N6 below (LeNet and text repair vs write).
+3. **A1 read on a small language model**: not implemented.
+4. **Opus effort setting**: not wired in (try via `--claude-args` once your CLI has an effort flag; check `claude --help`).
 
-### Next steps (in order)
-The LeNet dataset-naming task has now failed in five different framings, so more variants of the same prompt are low value. Priorities:
+### Next experiments (in order; exact commands in `commands.md`, section "Next experiments after the 2026-12-15 results")
+* **N1, free (done 2026-12-15).** No-LLM readers and the T5 search control (above).
+* **N2. A1 2D, C1 and C2 controls** (sonnet and opus, 40 nets each; `--shuffle neuron`, `--shuffle readout`). Prediction if the model
+  reads function: C1 ≈ real-weights accuracy; under C2 the answer follows the `computes` field (what the rewired net now does), not
+  the original label. If C2 accuracy against the original label stays near real-weights accuracy, the model reads fingerprints.
+  E1 holds (value-stats 40/40). E2 holds: only 8/40 rewired 2D nets still compute their own task best.
+* **N3. A1 tab suite: named inputs** (new; `nets_tab/`, 40 nets, 8 named inputs, 4 credit-style tasks). Conditions: real names,
+  names hidden (x0..x7), names permuted, tensor-shuffled. References: input-layer reader 100%, value-stats 62.5%, chance 25%.
+  The claim "reading = reading the input layer" predicts real names >> hidden ≈ permuted.
+* **N4. LeNet, feedback vs resampling in one session** (sonnet; `--first-trial 12`): 3 new 4-round feedback trials and 9 new
+  zero-shot samples, run back to back. This replaces the confounded comparison above.
+* **N5. Text, longer feedback** (dbpedia and agnews to 8 rounds, both models; rounds 1-4 come from the cache). Does DBpedia keep
+  closing the gap to 0.982, and does the 300-evaluation search ever catch up?
+* **N6 (needs code). Stage B, repair vs write from scratch** on the same budget: give Claude a damaged trained LeNet (one conv2
+  channel zeroed / two fc rows swapped) or a T5 head with two classes' words swapped, and compare with writing from zero
+  (tractor paper). Multiple trials per condition, in one session.
+* **N7 (optional).** More 2D seeds (nets_n20 exists) only if a C1/C2 difference is within noise.
 
-1. **Stop spending on LeNet-as-is and decide what it should show.** Report the negative result (2D reading works, LeNet naming does not,
-   models default to "mnist") with the tables above and raw `records.jsonl`. Rerunning with more nets only tightens the CI around chance.
-2. **If LeNet is to be pursued, change the task, not the formatting.** Options in order of promise:
-   * *Give the input layer meaning.* The published successes read labelled inputs. Try a net on a task with interpretable input
-     features (e.g. a tabular task with named columns, or a 2D-grid game) and ask for the task or the feature importance.
-   * *Per-class fc view.* Print fc weights grouped by output class with conv2 features summarised, so the answer is not buried
-     (still open from the earlier list).
-   * *Larger, more separable nets* (more filters, longer training) so the no-LLM baseline is well above 60% before asking an LLM;
-     the baseline did not move with 10 epochs, so size or architecture is the lever, not epochs.
-   * *Break the "mnist" default* by balancing the prompt (answer-order randomisation, or hide the names and ask a descriptive question)
-     and by adding the label-permutation control above.
-3. **Let the opus LeNet run finish, then run the A2 text tasks** (`commands.md`, "A2 small language model"), then MountainCar. The full v2
-   runs of the harder 2D tasks can follow if a variance estimate is needed.
-4. **Neuron-permutation control** for 2D A1 (function-preserving), to show the 2D reading is of function and not of unit order.
-5. **Opus effort setting**: try an effort flag through `--claude-args` on the 2D hidden-options run, where opus and sonnet are close.
-6. Housekeeping: add `.wsp_cache*/`, `__pycache__/`, `*:Zone.Identifier`, `data/`, `debug_run.py`, `test.py` and `temp.txt` to `.gitignore`,
-   keep `results/` and `logs/`; commit `nets_lenet_e10/`.
-7. Later: Stage B, and re-adding Gemini/Qwen once the Claude results are complete.
+Stopped: more LeNet-naming variants (five framings failed; rerunning only tightens the CI around chance).
 
 ### References used for the LeNet fixes
 * Goworek et al., "Replicating and Extending Weight-Space Programming" ([arXiv 2611.21449](https://arxiv.org/abs/2611.21449)):

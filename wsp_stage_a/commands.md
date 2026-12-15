@@ -1,5 +1,8 @@
 # Commands: Stage A results with Claude (claude-cli)
 
+> **Current plan: the last section, "Next experiments after the 2026-12-15 results" (N1-N7).** Everything above it has been
+> run or deliberately dropped; results up to 2026-12-15 are frozen at git tag `stage-a-freeze-2026-12-15`.
+
 Run everything from `wsp_stage_a/`. Each step prints a summary and writes `records.jsonl` + `summary.json` under `--out`.
 Responses are cached in `.wsp_cache`, so re-running a finished command is free and instant. Each command also
 saves its console output to `logs/` with `tee`.
@@ -719,3 +722,194 @@ Compare with "best after 4 rounds" in `README.md` (sonnet 0.663 / 0.411 / 0.240)
 * **MountainCar for Stage B** (A2 hard tasks are done, see above).
 * **Neuron-permutation control for A1**: `--shuffle` only accepts `none` and `tensor`. Add `neuron`, which permutes hidden units in
   each layer and the matching rows/columns of the next layer (the function is unchanged, so accuracy should stay the same).
+
+---
+
+# Next experiments after the 2026-12-15 results (N1-N7)
+
+Why these, and the literature behind them: `README.md`, "Literature scan" and "Next experiments". Short version: our tensor-shuffle
+control keeps the value statistics that alone name all 2D nets (so add C1/C2), reading has only worked through a meaningful input
+layer (so test named inputs), and writing must be compared within one session against resampling and non-LLM search.
+
+**Before every session**
+
+```bash
+cd ~/WSProgramming/wsp_stage_a
+export DISABLE_AUTOUPDATER=1          # do NOT let Claude Code update mid-experiment: the version is part of the condition
+claude --version | tee -a logs/session_versions.txt; date -u | tee -a logs/session_versions.txt
+python -m unittest discover -s tests  # expect: OK (16 tests)
+python -m wsp.check_claude --model sonnet
+```
+
+Every Claude reply now records `provenance` (model ids, CLI version, UTC time) in `records.jsonl` and in the cache entry. Run
+the conditions you want to compare **back to back in one session**; the 2026-12-15 LeNet resample showed that the same prompt and
+model id can give much worse results on another day.
+
+A fresh `--cache-dir` gives fresh samples for prompts that were already asked (A1 always uses sample 0 per prompt). Use one when a
+condition needs a same-session reference that the cache would otherwise replay from an old session.
+
+---
+
+## N1 (free, done 2026-12-15): no-LLM references
+
+```bash
+python -m wsp.baseline_read --suite 2d  --nets nets      | tee logs/a1_baseline_read_2d.txt    # value-stats 1.000
+python -m wsp.make_nets --suite tab --n 10 --out nets_tab                                    # done; nets_tab/ is committed
+python -m wsp.baseline_read --suite tab --nets nets_tab  | tee logs/a1_baseline_read_tab.txt   # value-stats 0.625, input-layer 1.000
+python -m wsp.control_text_search                         | tee logs/a2text_search_control.txt  # ~10 min CPU
+python -m paper.make_report
+```
+
+---
+
+## N2: A1 2D, C1 (neuron permutation) and C2 (readout rewiring)
+
+C1 keeps the function: a reader of function should score as on real weights. C2 keeps every tensor's values but rewires the last
+layer: a reader of function should follow what the net now computes (`computes` in each record), a fingerprint reader keeps naming
+the original task. Eligibility (Kumar & Najan): E1 value-stats reader 40/40 (passes); E2 only 8/40 rewired nets still compute their
+own task best (passes).
+
+Real weights are re-asked in the same session with a fresh cache, so all three conditions share a session. Sonnet first (cheaper).
+Each run is 40 calls of ~3k tokens (opus 2D runs cost ~$5.5 notional each before).
+
+```bash
+for M in sonnet opus; do
+  C=.wsp_cache_n2_$M
+  python -m wsp.run_a1 --suite 2d --provider claude-cli --model $M --nets nets --cache-dir $C --out results/a1_n2 2>&1 | tee logs/a1n2_2d_${M}_real.txt
+  python -m wsp.run_a1 --suite 2d --provider claude-cli --model $M --nets nets --cache-dir $C --shuffle neuron  --out results/a1_n2 2>&1 | tee logs/a1n2_2d_${M}_c1.txt
+  python -m wsp.run_a1 --suite 2d --provider claude-cli --model $M --nets nets --cache-dir $C --shuffle readout --out results/a1_n2 2>&1 | tee logs/a1n2_2d_${M}_c2.txt
+done
+```
+
+Collect (C2 is scored two ways):
+
+```bash
+python - <<'PY'
+import glob, json
+for f in sorted(glob.glob("results/a1_n2/*/records.jsonl")):
+    R = [json.loads(l) for l in open(f)]
+    run = f.split("/")[2]
+    acc = sum(r["correct"] for r in R) / len(R)
+    line = f"{run:45s} n={len(R)}  vs original label {acc:.3f}"
+    if R and R[0].get("control") == "readout":
+        now = [max(r["computes"], key=r["computes"].get) for r in R]
+        follow = sum(r["pred"] == c for r, c in zip(R, now)) / len(R)
+        changed = [r for r, c in zip(R, now) if c != r["truth"]]
+        line += f"  vs what it now computes {follow:.3f}  | on the {len(changed)} nets whose task changed: " \
+                f"original {sum(r['pred'] == r['truth'] for r in changed)}, new {sum(r['pred'] == max(r['computes'], key=r['computes'].get) for r in changed)}"
+    print(line)
+PY
+```
+
+**How to read it.** C1 within ~10 points of real (n=40, CI ±0.14): the reading does not depend on unit order. C2: on the nets whose
+task changed, count "original" vs "new" answers. Mostly "original" = fingerprint reading; mostly "new" = the model follows the
+function; both low = it is confused by the rewiring (also informative). Compare with the opus/sonnet tensor-shuffle numbers.
+
+---
+
+## N3: A1 tab suite, named inputs (does reading go through the input layer?)
+
+40 nets (8-16-16-1, 433 weights, ~3k tokens per prompt), 4 tasks: default_risk, high_earner, retirement_ready, loan_too_large.
+References: input-layer reader 1.000, value-stats reader 0.625, chance 0.25. Prediction if reading = reading the input layer:
+real names high; hidden names and permuted names much lower (towards the value-stats level or chance); tensor-shuffled near chance.
+
+```bash
+for M in sonnet opus; do
+  python -m wsp.run_a1 --suite tab --provider claude-cli --model $M --nets nets_tab --out results/a1_tab 2>&1 | tee logs/a1tab_${M}_real.txt
+  python -m wsp.run_a1 --suite tab --provider claude-cli --model $M --nets nets_tab --input-names hidden   --out results/a1_tab 2>&1 | tee logs/a1tab_${M}_hidden.txt
+  python -m wsp.run_a1 --suite tab --provider claude-cli --model $M --nets nets_tab --input-names permuted --out results/a1_tab 2>&1 | tee logs/a1tab_${M}_permuted.txt
+  python -m wsp.run_a1 --suite tab --provider claude-cli --model $M --nets nets_tab --shuffle tensor       --out results/a1_tab 2>&1 | tee logs/a1tab_${M}_shuffled.txt
+done
+# optional, if real names score high: free-text answers, closer to the paper
+python -m wsp.run_a1 --suite tab --provider claude-cli --model opus --nets nets_tab --hidden-options --out results/a1_tab 2>&1 | tee logs/a1tab_opus_freetext.txt
+grep -h -A2 "A1 summary" logs/a1tab_*.txt
+```
+
+Pilot first if you want: add `--limit 2` (8 nets) to the first command and check the replies mention input names and weights.
+Scoring note: with permuted names the label stays the original task, so a drop is the expected result. Alias matching for free-text
+answers is in `SUITES["tab"]["aliases"]` (`wsp/run_a1.py`); check unparsed answers by hand before reporting.
+
+---
+
+## N4: LeNet, feedback vs resampling in ONE session (replaces the confounded 2026-12-15 control)
+
+Trials 12-14 get 4 feedback rounds; trials 15-23 are 9 new zero-shot samples. Run both commands back to back, same day, same CLI.
+Sonnet: 12 + 27 = 39 calls (the resample run cost $2.72 for 27 calls).
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 4 --trials 3 --first-trial 12 --claude-timeout 1800 --out results/a2_lenet_n4 2>&1 | tee logs/a2lenet_n4_sonnet_feedback.txt
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist lenet_fashion lenet_kmnist --rounds 1 --trials 9 --first-trial 15 --claude-timeout 1800 --out results/a2_lenet_n4 2>&1 | tee logs/a2lenet_n4_sonnet_zeroshot.txt
+```
+
+Collect: best of 4 independent (trial 12+t's round 1 plus trials 15+3t..17+3t, picked on feedback accuracy, invalid = 0) vs best
+after 4 feedback rounds:
+
+```bash
+python - <<'PY'
+import glob, json, numpy as np
+R = {}
+for f in glob.glob("results/a2_lenet_n4/*/records.jsonl"):
+    for r in map(json.loads, open(f)):
+        R[(r["task"], r["trial"], r["round"])] = r
+sc = lambda r: r["score"] if r["status"] == "ok" else -1
+te = lambda r: r["test_score"] if r["status"] == "ok" else 0.0
+for task in sorted({k[0] for k in R}):
+    indep, fb = [], []
+    for t in range(3):
+        g = [R.get((task, 12 + t, 1))] + [R.get((task, i, 1)) for i in (15 + 3 * t, 16 + 3 * t, 17 + 3 * t)]
+        h = [R.get((task, 12 + t, k)) for k in (1, 2, 3, 4)]
+        if all(g) and all(h):
+            indep.append(te(max(g, key=sc))); fb.append(te(max(h, key=sc)))
+    zs = [te(R[(task, i, 1)]) for i in range(12, 24) if (task, i, 1) in R]
+    vers = sorted({(r.get("provenance") or {}).get("cli_version") for k, r in R.items() if k[0] == task})
+    print(f"{task:14s} groups={len(fb)}  best-of-4 independent {np.mean(indep):.3f}  best after 4 rounds {np.mean(fb):.3f}  "
+          f"zero-shot mean {np.mean(zs):.3f} (n={len(zs)})  CLI {vers}")
+PY
+```
+
+**How to read it.** Feedback is worth something beyond resampling only if "best after 4 rounds" beats "best of 4 independent" on
+most datasets. With 3 groups per dataset, report it as a direction, not a significance test. Also compare the zero-shot mean with
+0.496 / 0.307 / 0.208 (2026-12-04) and 0.161 / 0.105 / 0.087 (2026-12-15) to see which session this one resembles.
+
+---
+
+## N5: text, longer feedback (does DBpedia keep closing the gap?)
+
+Rounds 1-4 come from the cache (old session); rounds 5-8 are new. Treat the new rounds as a continuation, not a same-session result.
+About 3 trials x 2 tasks x 4 new rounds = 24 calls per model.
+
+```bash
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks text_dbpedia text_agnews --rounds 8 --trials 3 --out results/a2_text 2>&1 | tee logs/a2text_sonnet_r8.txt
+python -m wsp.run_a2 --provider claude-cli --model opus   --tasks text_dbpedia text_agnews --rounds 8 --trials 3 --out results/a2_text 2>&1 | tee logs/a2text_opus_r8.txt
+python -m paper.make_report
+```
+
+Compare with: gradient-trained head 0.982 / 0.903; the non-LLM search at 300 evaluations 0.904 / 0.874. Note: `make_report` takes
+"best after 4" from rounds 1-4; read rounds 5-8 from the logs.
+
+---
+
+## N6 (needs code): Stage B, repair vs write from scratch
+
+The tractor study (arXiv 2611.21958) found writing from zero beat repairing a mis-tuned net, on one session per model. Planned design:
+* LeNet: start from a trained `nets_lenet_e10` net with a known fault (conv2 channel zeroed; or fc rows of two classes swapped;
+  or all weights scaled x0.3). Prompt = the current weights + the fault-free spec + feedback rounds, as in A2. Condition B = the
+  same budget writing from zero (the existing `lenet_*` tasks). 3+ trials each, one session.
+* T5 head: start from the label-word head with two classes' words swapped; compare with writing from zero.
+* Code needed: a `start_state` option in `wsp/write_lenet.py` / `wsp/write_text.py` that prints the current weights in the
+  prompt, plus `repair_*` task names in `wsp/run_a2.py`. Baselines: the same noise-tweak control and the text search control, both
+  started from the faulty state.
+
+---
+
+## N7 (optional): opus effort, more nets
+
+`claude --help` (2.1.347) lists `--effort low|medium|high|xhigh|max`. Overriding `--claude-args` replaces the defaults, so repeat
+them. A different `--claude-args` is a different cache key, so these are fresh calls:
+
+```bash
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus --nets nets --hidden-options \
+  --claude-args '--tools "" --strict-mcp-config --setting-sources project --effort max' --out results/a1_effort 2>&1 | tee logs/a1_2d_opus_hidden_effortmax.txt
+```
+
+Compare with opus hidden options 60.0% (24/40; old session). Only add more 2D nets (`nets_n20`) if an N2 difference sits inside the CI.

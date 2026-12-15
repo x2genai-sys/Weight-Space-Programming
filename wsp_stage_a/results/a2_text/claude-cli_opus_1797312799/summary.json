@@ -1,0 +1,82 @@
+{
+ "provider": "claude-cli",
+ "model": "opus",
+ "rounds": 1,
+ "trials": 3,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "text_agnews": {
+   "mean_best_by_round": [
+    0.855701754385965
+   ],
+   "scored_trials_by_round": [
+    3
+   ],
+   "per_trial_final": [
+    0.8513157894736842,
+    0.8565789473684211,
+    0.8592105263157894
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.2175263157894737,
+   "random_baseline_max": 0.3075,
+   "trained_reference": 0.9027631578947368,
+   "label_word_baseline": 0.8528947368421053,
+   "per_trial_keyword_control": [
+    0.4005263157894737,
+    0.38473684210526315,
+    0.43855263157894736
+   ]
+  },
+  "text_sst2": {
+   "mean_best_by_round": [
+    0.8757645259938838
+   ],
+   "scored_trials_by_round": [
+    3
+   ],
+   "per_trial_final": [
+    0.8761467889908257,
+    0.8761467889908257,
+    0.875
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.5146788990825687,
+   "random_baseline_max": 0.8532110091743119,
+   "trained_reference": 0.8795871559633027,
+   "label_word_baseline": 0.8841743119266054,
+   "per_trial_keyword_control": [
+    0.5424311926605505,
+    0.5412844036697247,
+    0.536697247706422
+   ]
+  },
+  "text_dbpedia": {
+   "mean_best_by_round": [
+    0.9214912280701754
+   ],
+   "scored_trials_by_round": [
+    3
+   ],
+   "per_trial_final": [
+    0.9247368421052632,
+    0.9210526315789473,
+    0.9186842105263158
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "random_baseline_mean": 0.07548026315789472,
+   "random_baseline_max": 0.16013157894736843,
+   "trained_reference": 0.9823684210526316,
+   "label_word_baseline": 0.8671052631578947,
+   "per_trial_keyword_control": [
+    0.7367105263157895,
+    0.7614473684210527,
+    0.7118421052631579
+   ]
+  }
+ }
+}

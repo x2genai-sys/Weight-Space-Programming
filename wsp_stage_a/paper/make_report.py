@@ -211,6 +211,34 @@ def a1_lenet_section():
             + "\n\nA no-LLM nearest-centroid classifier on 8 weight statistics scores 9/15.")
 
 
+def a1_confusion_section():
+    """Confusion matrices of the six 2D reading runs, parsed from the A1 logs. Also writes fig6."""
+    classes = ["xor", "circle", "spiral", "sine"]
+    cols = classes + ["unparsed"]
+    runs = [(m, c, f"a1_{m}{suf}") for m in MODELS for c, suf in [("real weights", ""), ("shuffled", "_shuffled"), ("no list", "_hidden")]]
+    fig, axes = plt.subplots(2, 3, figsize=(7.4, 5.0))
+    out = []
+    for ax, (m, cond, name) in zip(axes.ravel(), runs):
+        txt = read(f"logs/{name}.txt")
+        mat = np.zeros((4, 5), dtype=int)
+        for i, c in enumerate(classes):
+            row = re.search(rf"^{c}\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$", txt, re.M)
+            if row:
+                mat[i] = [int(v) for v in row.groups()]
+        ax.imshow(mat, cmap="Blues", vmin=0, vmax=10)
+        for i in range(4):
+            for j in range(5):
+                ax.text(j, i, mat[i, j], ha="center", va="center", fontsize=8, color="white" if mat[i, j] > 5 else INK)
+        ax.set_xticks(range(5), cols, rotation=40, ha="right", fontsize=7)
+        ax.set_yticks(range(4), classes if ax in axes[:, 0] else [""] * 4, fontsize=7)
+        ax.set_title(f"{m}, {cond}", fontsize=8)
+        out.append(f"{m}, {cond} (rows = truth, columns = answer)\n\n"
+                   + table([""] + cols, [[classes[i]] + [int(v) for v in mat[i]] for i in range(4)]))
+    fig.tight_layout()
+    save(fig, "fig6_confusion_2d")
+    return "## A1 read: 2D confusion matrices\n\n" + "\n\n".join(out)
+
+
 def a2_lenet_section():
     recs, ref, tweak = a2_records("a2_lenet"), lenet_references(), tweak_control()
     resample = a2_records("a2_lenet_resample")
@@ -240,9 +268,16 @@ def a2_lenet_section():
         ax.set_xlabel("round")
         for m in MODELS:  # best of 4 independent samples, once that control has been run
             groups = [[resample.get((m, task, i, 1)) for i in (t, 3 + 3 * t, 4 + 3 * t, 5 + 3 * t)] for t in range(3)]
-            if all(r and r["status"] == "ok" for g in groups for r in g):
-                best = [max(g, key=lambda r: r["score"])["test_score"] for g in groups]
-                extra.append([title, m, f"{np.mean(best):.3f}"])
+            if all(r for g in groups for r in g):  # an invalid reply counts as a failed attempt (score 0), as in at_round
+                # never pick by test score: choose by feedback score, report test score
+                best = [max(g, key=lambda r: r["score"] if r["status"] == "ok" else -1) for g in groups]
+                best = [r["test_score"] if r["status"] == "ok" else 0.0 for r in best]
+                ts = lambda ids: [resample[(m, task, i, 1)]["test_score"] if resample[(m, task, i, 1)]["status"] == "ok"
+                                  else 0.0 for i in ids]
+                old, new = ts(range(3)), ts(range(3, 12))
+                fb4 = [t[3]["test_score"] for t in curves(recs, m, task) if len(t) >= 4]
+                extra.append([title, m, f"{np.mean(best):.3f}", f"{np.mean(fb4):.3f}" if fb4 else "-",
+                              f"{np.mean(old):.3f} (n=3)", f"{np.mean(new):.3f} (n=9, {sum(resample[(m, task, i, 1)]['status'] != 'ok' for i in range(3, 12))} invalid)"])
     axes[0].set_ylim(0, 1.05)
     axes[0].set_ylabel("test accuracy of best attempt")
     handles, labels = axes[0].get_legend_handles_labels()
@@ -251,7 +286,12 @@ def a2_lenet_section():
     save(fig, "fig4_write_lenet")
     out = ("## A2 write: all 2,202 CNN weights (chance 0.10)\n\n"
            + table(["dataset", "model", "best-so-far by round", "trials per round", "noise control after 4"], rows))
-    out += "\n\n" + ("### Best of 4 independent zero-shot samples\n\n" + table(["dataset", "model", "test accuracy"], extra)
+    out += "\n\n" + ("### Best of 4 independent zero-shot samples\n\n"
+                     + "Picked by feedback accuracy, reported on test; an invalid reply scores 0. Trials 0-2 come from the "
+                       "first zero-shot session (2026-12-04, CLI 2.1.336), trials 3-11 from a later one (2026-12-15, CLI 2.1.337); "
+                       "the prompt and the model id are identical.\n\n"
+                     + table(["dataset", "model", "best of 4 independent", "best after 4 feedback rounds",
+                              "zero-shot mean, first session", "zero-shot mean, later session"], extra)
                      if extra else "Control still to run: best of 4 independent zero-shot samples (`commands.md`).")
     return out
 
@@ -301,13 +341,27 @@ def a2_text_section():
                   f"{b['neigh']:.3f}" if "neigh" in b else "-", b.get("head")] for t, b in base.items() if t in TEXT])
     res = table(["dataset", "model", "round 1", "best after 4", "gain r1 vs label words", "gain r4 vs label words",
                  "same words, no T5"], rows)
-    return "## A2 write: output layer on flan-t5-small\n\n### References (no LLM programmer)\n\n" + ref + "\n\n### Claude\n\n" + res
+    out = "## A2 write: output layer on flan-t5-small\n\n### References (no LLM programmer)\n\n" + ref + "\n\n### Claude\n\n" + res
+    path = os.path.join(ROOT, "logs", "a2text_search_control.txt")
+    if os.path.exists(path):  # python -m wsp.control_text_search: hill-climbing from label words, no LLM
+        srows = []
+        for line in open(path):
+            m = re.match(r"(text_\w+)\s+label words ([0-9.]+) \| (.*)", line)
+            if m:
+                cells = re.findall(r"(\d+) evals: ([0-9.]+) \(([0-9.]+)\)", m[3])
+                srows.append([TEXT.get(m[1], m[1]), m[2]] + [f"{v} ({sd})" for _, v, sd in cells])
+                hdr = [f"{b} evals" for b, _, _ in cells]
+        if srows:
+            out += ("\n\n### Non-LLM search on the same word lists (test accuracy, mean (sd) of 5 seeds)\n\n"
+                    "Start from label words; one random edit per evaluation, kept if feedback accuracy does not drop. "
+                    "Claude's 4 rounds = 4 evaluations.\n\n" + table(["dataset", "label words"] + hdr, srows))
+    return out
 
 
 def main():
     os.makedirs(FIG, exist_ok=True)
     pipeline_figure()
-    parts = [a1_2d_section(), a1_lenet_section(), a2_lenet_section(), a2_text_section()]
+    parts = [a1_2d_section(), a1_confusion_section(), a1_lenet_section(), a2_lenet_section(), a2_text_section()]
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     with open(os.path.join(HERE, "tables.md"), "w") as fh:
         fh.write(f"# Result tables\n\nGenerated {stamp} by `python -m paper.make_report`. Do not edit by hand.\n\n"

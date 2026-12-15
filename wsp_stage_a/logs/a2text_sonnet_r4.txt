@@ -1,6 +1,6 @@
 
 ## text_agnews
-Loading weights:   0%|          | 0/190 [00:00<?, ?it/s]Loading weights: 100%|██████████| 190/190 [00:00<00:00, 3940.01it/s]
+Loading weights:   0%|          | 0/190 [00:00<?, ?it/s]Loading weights: 100%|██████████| 190/190 [00:00<00:00, 4106.34it/s]
 [transformers] The tied weights mapping and config for this model specifies to tie shared.weight to lm_head.weight, but both are present in the checkpoints with different values, so we will NOT tie them. You should update the config with `tie_word_embeddings=False` to silence this warning.
   text_agnews trial 0 round 1: feedback acc 0.875, test acc 0.870  (best 0.870)
   text_agnews trial 0 round 2: feedback acc 0.874, test acc 0.873  (best 0.870)
@@ -33,3 +33,22 @@
   text_dbpedia trial 0 round 1: feedback acc 0.892, test acc 0.912  (best 0.912)
   text_dbpedia trial 0 round 2: feedback acc 0.907, test acc 0.917  (best 0.917)
   text_dbpedia trial 0 round 3: feedback acc 0.936, test acc 0.945  (best 0.945)
+  text_dbpedia trial 0 round 4: feedback acc 0.932, test acc 0.941  (best 0.945)
+  text_dbpedia trial 1 round 1: feedback acc 0.897, test acc 0.914  (best 0.914)
+  text_dbpedia trial 1 round 2: feedback acc 0.922, test acc 0.930  (best 0.930)
+  text_dbpedia trial 1 round 3: feedback acc 0.933, test acc 0.942  (best 0.942)
+  text_dbpedia trial 1 round 4: feedback acc 0.931, test acc 0.941  (best 0.942)
+  text_dbpedia trial 2 round 1: feedback acc 0.910, test acc 0.923  (best 0.923)
+  text_dbpedia trial 2 round 2: feedback acc 0.914, test acc 0.924  (best 0.924)
+  text_dbpedia trial 2 round 3: feedback acc 0.934, test acc 0.944  (best 0.944)
+  text_dbpedia trial 2 round 4: feedback acc 0.940, test acc 0.949  (best 0.949)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet/text = test accuracy) ===
+provider=claude-cli model=sonnet prompt=v2  LLM calls=0 cache hits=36
+text_agnews by round: 0.868 -> 0.873 -> 0.873 -> 0.873   | random word lists: mean 0.22, max 0.31, gradient-trained 0.90
+           label words only 0.853 | written lists as plain keywords, no T5: 0.587
+text_sst2  by round: 0.874 -> 0.875 -> 0.875 -> 0.880   | random word lists: mean 0.51, max 0.85, gradient-trained 0.88
+           label words only 0.884 | written lists as plain keywords, no T5: 0.570
+text_dbpedia by round: 0.916 -> 0.923 -> 0.944 -> 0.945   | random word lists: mean 0.08, max 0.16, gradient-trained 0.98
+           label words only 0.867 | written lists as plain keywords, no T5: 0.788
+logs: results/a2_text/claude-cli_sonnet_1797313331

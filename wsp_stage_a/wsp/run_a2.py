@@ -66,7 +66,8 @@ def run_trial(llm, task, rounds, temperature, trial, save=lambda rec: None):
             return None, records  # manual mode: stop this trial until its response file exists
         except Blocked as e:
             records.append(dict(task=task, trial=trial, round=r, status="blocked", score=None, detail="blocked",
-                                error=str(e), prompt=prompt, response=e.text, meta=e.meta))
+                                error=str(e), prompt=prompt, response=e.text, meta=e.meta,
+                                provenance=getattr(llm, "last_meta", None)))
             save(records[-1])
             print(f"  {task} trial {trial} round {r}: BLOCKED by a safety classifier; not scored, trial stopped")
             return best_curve + [float("nan")] * (rounds - r + 1), records
@@ -76,7 +77,8 @@ def run_trial(llm, task, rounds, temperature, trial, save=lambda rec: None):
         best_curve.append(best_reported)
         history.append(dict(json=js, score=score, detail=detail, error=err))
         records.append(dict(task=task, trial=trial, round=r, status="invalid" if err else "ok", score=score, detail=detail,
-                            error=err, prompt=prompt, response=text, **(dict(test_score=reported) if mod else {})))
+                            error=err, prompt=prompt, response=text, provenance=getattr(llm, "last_meta", None),
+                            **(dict(test_score=reported) if mod else {})))
         if mod is text_tasks and state is not None:
             records[-1].update(text_tasks.extras(task, state))
         save(records[-1])
@@ -113,6 +115,9 @@ def main():
                          "transformers and datasets) must be named")
     ap.add_argument("--rounds", type=int, default=1)
     ap.add_argument("--trials", type=int, default=3)
+    ap.add_argument("--first-trial", type=int, default=0,
+                    help="index of the first trial. Trial k uses its own cached samples, so --first-trial 12 gives fresh samples "
+                         "that do not reuse trials 0-11 (e.g. a same-session control)")
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--out", default="results/a2")
     a = ap.parse_args()
@@ -130,13 +135,14 @@ def main():
 
     def write_summary(complete):
         with open(os.path.join(run_dir, "summary.json"), "w") as fh:
-            json.dump(dict(provider=a.provider, model=llm.model, rounds=a.rounds, trials=a.trials, prompt_version=PROMPT_VERSION, complete=complete,
+            json.dump(dict(provider=a.provider, model=llm.model, rounds=a.rounds, trials=a.trials, first_trial=a.first_trial,
+                           prompt_version=PROMPT_VERSION, complete=complete,
                            tasks=summary), fh, indent=1)
 
     for task in a.tasks:
         print(f"\n## {task}")
         curves, invalid, controls = [], 0, []
-        for t in range(a.trials):
+        for t in range(a.first_trial, a.first_trial + a.trials):
             c, recs = run_trial(llm, task, a.rounds, a.temperature, t, save)
             invalid += sum(r["status"] == "invalid" for r in recs)
             if c is not None:

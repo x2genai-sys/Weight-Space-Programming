@@ -46,7 +46,7 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             fake, count = os.path.join(d, "claude"), os.path.join(d, "count")
             with open(fake, "w") as fh:
-                fh.write(f"#!/bin/sh\ncat >/dev/null\necho x >> {count}\necho '{json.dumps(dict(result=reply, session_id='s'))}'\n")
+                fh.write(f"#!/bin/sh\n[ \"$1\" = --version ] && {{ echo 9.9.9; exit 0; }}\ncat >/dev/null\necho x >> {count}\necho '{json.dumps(dict(result=reply, session_id='s'))}'\n")
             os.chmod(fake, 0o755)
             llm = LLM("claude-cli", "sonnet", rpm=0, cache_dir=os.path.join(d, "cache"), claude_bin=fake)
             saved = []
@@ -140,6 +140,48 @@ class T(unittest.TestCase):
         self.assertEqual(n_params(st), 2202)
         self.assertIn("conv2.weight[out=7, in=3] (5x5 kernel)", txt)
         print(f"\n[info] LeNet-tiny listing ~{approx_tokens(txt)} tokens")
+
+    def test_permutation_controls(self):  # C1 keeps the function, C2 keeps every tensor's values but changes the function
+        from wsp.run_a1 import neuron_permute, readout_rewire, task_agreement
+        from wsp.nets import mlp_forward
+        st = init_mlp([2, 16, 16, 1], np.random.default_rng(3))
+        X = np.random.default_rng(4).uniform(-1, 1, (300, 2))
+        c1 = neuron_permute(st, np.random.default_rng(5))
+        np.testing.assert_allclose(mlp_forward(st, X), mlp_forward(c1, X), atol=1e-12)
+        c2 = readout_rewire(st, np.random.default_rng(6))
+        for k in st:
+            np.testing.assert_allclose(np.sort(st[k], axis=None), np.sort(c2[k], axis=None))
+        self.assertFalse(np.allclose(mlp_forward(st, X), mlp_forward(c2, X)))
+        self.assertEqual(set(task_agreement("2d", st)), {"xor", "circle", "spiral", "sine"})
+
+    def test_tab_prompt_names(self):  # real names listed in input order; hidden = x0..x7
+        from wsp import datatab
+        from wsp.run_a1 import build_prompt
+        st = init_mlp([8, 16, 16, 1], np.random.default_rng(0))
+        meta = dict(layers=[8, 16, 16, 1], label="high_earner", features=datatab.FEATURES)
+        p = build_prompt("tab", st, meta, True, np.random.default_rng(0), 3, input_names=datatab.FEATURES)
+        self.assertIn("input 1 = income", p)
+        self.assertIn("VALID_ANSWERS", p)
+        p = build_prompt("tab", st, meta, True, np.random.default_rng(0), 3, input_names=None)
+        self.assertIn("input 1 = x1", p)
+        self.assertNotIn("input 1 = income", p)
+
+    def test_first_trial_and_provenance(self):  # fresh sample indices; model id and CLI version stored with the reply
+        with tempfile.TemporaryDirectory() as d:
+            fake = os.path.join(d, "claude")
+            out = dict(result="no json here", session_id="s", modelUsage={"claude-test-1": {}}, total_cost_usd=0.0)
+            with open(fake, "w") as fh:
+                fh.write(f"#!/bin/sh\n[ \"$1\" = --version ] && {{ echo 9.9.9; exit 0; }}\ncat >/dev/null\necho '{json.dumps(out)}'\n")
+            os.chmod(fake, 0o755)
+            llm = LLM("claude-cli", "sonnet", rpm=0, cache_dir=os.path.join(d, "cache"), claude_bin=fake)
+            _, recs = run_trial(llm, "xor2d", 1, 0.7, 12)
+            self.assertEqual(recs[0]["trial"], 12)
+            self.assertEqual(recs[0]["provenance"]["model_ids"], ["claude-test-1"])
+            self.assertEqual(recs[0]["provenance"]["cli_version"], "9.9.9")
+            llm2 = LLM("claude-cli", "sonnet", rpm=0, cache_dir=os.path.join(d, "cache"), claude_bin=fake)
+            _, recs2 = run_trial(llm2, "xor2d", 1, 0.7, 12)  # from the cache: provenance comes back too
+            self.assertEqual(llm2.calls, 0)
+            self.assertEqual(recs2[0]["provenance"]["model_ids"], ["claude-test-1"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,27 @@
+
+## text_agnews
+Loading weights:   0%|          | 0/190 [00:00<?, ?it/s]Loading weights: 100%|██████████| 190/190 [00:00<00:00, 3551.79it/s]
+[transformers] The tied weights mapping and config for this model specifies to tie shared.weight to lm_head.weight, but both are present in the checkpoints with different values, so we will NOT tie them. You should update the config with `tie_word_embeddings=False` to silence this warning.
+  text_agnews trial 0 round 1: feedback acc 0.851, test acc 0.851  (best 0.851)
+  text_agnews trial 1 round 1: feedback acc 0.857, test acc 0.857  (best 0.857)
+  text_agnews trial 2 round 1: feedback acc 0.860, test acc 0.859  (best 0.859)
+
+## text_sst2
+  text_sst2 trial 0 round 1: feedback acc 0.878, test acc 0.876  (best 0.876)
+  text_sst2 trial 1 round 1: feedback acc 0.880, test acc 0.876  (best 0.876)
+  text_sst2 trial 2 round 1: feedback acc 0.879, test acc 0.875  (best 0.875)
+
+## text_dbpedia
+  text_dbpedia trial 0 round 1: feedback acc 0.914, test acc 0.925  (best 0.925)
+  text_dbpedia trial 1 round 1: feedback acc 0.907, test acc 0.921  (best 0.921)
+  text_dbpedia trial 2 round 1: feedback acc 0.910, test acc 0.919  (best 0.919)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet/text = test accuracy) ===
+provider=claude-cli model=opus prompt=v2  LLM calls=1 cache hits=8  notional API-equivalent cost $0.05
+text_agnews by round: 0.856   | random word lists: mean 0.22, max 0.31, gradient-trained 0.90
+           label words only 0.853 | written lists as plain keywords, no T5: 0.408
+text_sst2  by round: 0.876   | random word lists: mean 0.51, max 0.85, gradient-trained 0.88
+           label words only 0.884 | written lists as plain keywords, no T5: 0.540
+text_dbpedia by round: 0.921   | random word lists: mean 0.08, max 0.16, gradient-trained 0.98
+           label words only 0.867 | written lists as plain keywords, no T5: 0.737
+logs: results/a2_text/claude-cli_opus_1797312799

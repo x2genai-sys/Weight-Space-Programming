@@ -1,0 +1,54 @@
+
+## text_agnews
+Loading weights:   0%|          | 0/190 [00:00<?, ?it/s]Loading weights: 100%|██████████| 190/190 [00:00<00:00, 4030.05it/s]
+[transformers] The tied weights mapping and config for this model specifies to tie shared.weight to lm_head.weight, but both are present in the checkpoints with different values, so we will NOT tie them. You should update the config with `tie_word_embeddings=False` to silence this warning.
+  text_agnews trial 0 round 1: feedback acc 0.851, test acc 0.851  (best 0.851)
+  text_agnews trial 0 round 2: feedback acc 0.867, test acc 0.866  (best 0.866)
+  text_agnews trial 0 round 3: feedback acc 0.874, test acc 0.871  (best 0.871)
+  text_agnews trial 0 round 4: feedback acc 0.876, test acc 0.871  (best 0.871)
+  text_agnews trial 1 round 1: feedback acc 0.857, test acc 0.857  (best 0.857)
+  text_agnews trial 1 round 2: feedback acc 0.871, test acc 0.866  (best 0.866)
+  text_agnews trial 1 round 3: feedback acc 0.879, test acc 0.871  (best 0.871)
+  text_agnews trial 1 round 4: feedback acc 0.875, test acc 0.870  (best 0.871)
+  text_agnews trial 2 round 1: feedback acc 0.860, test acc 0.859  (best 0.859)
+  text_agnews trial 2 round 2: feedback acc 0.869, test acc 0.868  (best 0.868)
+  text_agnews trial 2 round 3: feedback acc 0.876, test acc 0.872  (best 0.872)
+  text_agnews trial 2 round 4: feedback acc 0.879, test acc 0.873  (best 0.873)
+
+## text_sst2
+  text_sst2 trial 0 round 1: feedback acc 0.878, test acc 0.876  (best 0.876)
+  text_sst2 trial 0 round 2: feedback acc 0.880, test acc 0.876  (best 0.876)
+  text_sst2 trial 0 round 3: feedback acc 0.880, test acc 0.873  (best 0.873)
+  text_sst2 trial 0 round 4: feedback acc 0.879, test acc 0.878  (best 0.873)
+  text_sst2 trial 1 round 1: feedback acc 0.880, test acc 0.876  (best 0.876)
+  text_sst2 trial 1 round 2: feedback acc 0.878, test acc 0.877  (best 0.876)
+  text_sst2 trial 1 round 3: feedback acc 0.878, test acc 0.874  (best 0.876)
+  text_sst2 trial 1 round 4: feedback acc 0.877, test acc 0.874  (best 0.876)
+  text_sst2 trial 2 round 1: feedback acc 0.879, test acc 0.875  (best 0.875)
+  text_sst2 trial 2 round 2: feedback acc 0.877, test acc 0.878  (best 0.875)
+  text_sst2 trial 2 round 3: feedback acc 0.879, test acc 0.877  (best 0.877)
+  text_sst2 trial 2 round 4: feedback acc 0.879, test acc 0.877  (best 0.877)
+
+## text_dbpedia
+  text_dbpedia trial 0 round 1: feedback acc 0.914, test acc 0.925  (best 0.925)
+  text_dbpedia trial 0 round 2: feedback acc 0.930, test acc 0.941  (best 0.941)
+  text_dbpedia trial 0 round 3: feedback acc 0.930, test acc 0.942  (best 0.941)
+  text_dbpedia trial 0 round 4: feedback acc 0.931, test acc 0.943  (best 0.943)
+  text_dbpedia trial 1 round 1: feedback acc 0.907, test acc 0.921  (best 0.921)
+  text_dbpedia trial 1 round 2: feedback acc 0.920, test acc 0.937  (best 0.937)
+  text_dbpedia trial 1 round 3: feedback acc 0.932, test acc 0.942  (best 0.942)
+  text_dbpedia trial 1 round 4: feedback acc 0.933, test acc 0.943  (best 0.943)
+  text_dbpedia trial 2 round 1: feedback acc 0.910, test acc 0.919  (best 0.919)
+  text_dbpedia trial 2 round 2: feedback acc 0.912, test acc 0.927  (best 0.927)
+  text_dbpedia trial 2 round 3: feedback acc 0.923, test acc 0.936  (best 0.936)
+  text_dbpedia trial 2 round 4: feedback acc 0.932, test acc 0.945  (best 0.945)
+
+=== A2 summary (score in [0,1]; best-so-far, mean over trials; LeNet/text = test accuracy) ===
+provider=claude-cli model=opus prompt=v2  LLM calls=27 cache hits=9  notional API-equivalent cost $1.45
+text_agnews by round: 0.856 -> 0.866 -> 0.871 -> 0.871   | random word lists: mean 0.22, max 0.31, gradient-trained 0.90
+           label words only 0.853 | written lists as plain keywords, no T5: 0.470
+text_sst2  by round: 0.876 -> 0.876 -> 0.875 -> 0.875   | random word lists: mean 0.51, max 0.85, gradient-trained 0.88
+           label words only 0.884 | written lists as plain keywords, no T5: 0.541
+text_dbpedia by round: 0.921 -> 0.935 -> 0.940 -> 0.944   | random word lists: mean 0.08, max 0.16, gradient-trained 0.98
+           label words only 0.867 | written lists as plain keywords, no T5: 0.727
+logs: results/a2_text/claude-cli_opus_1797313411

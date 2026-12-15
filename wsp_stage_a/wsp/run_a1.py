@@ -19,6 +19,8 @@ import numpy as np
 from .llm import MANUAL_HELP, Blocked, PendingManual, add_llm_args, make_llm
 from .make_nets import load_net
 from .mock import mock_read
+from . import data2d, datatab
+from .nets import mlp_forward
 from .serialize import approx_tokens, n_params, state_to_text, tensor_to_text
 
 SUITES = {
@@ -52,6 +54,17 @@ SUITES = {
         },
         "question": "Which dataset was this network trained on?",
     },
+    "tab": {  # named input features, see wsp/datatab.py
+        "classes": datatab.TASKS,
+        "describe": datatab.DESCRIBE,
+        "aliases": {
+            "default_risk": ["default", "late payment", "delinquen", "credit risk"],
+            "loan_too_large": ["loan_too_large", "loan too large", "too large", "loan size", "affordab", "loan amount"],
+            "retirement_ready": ["retire", "pension"],
+            "high_earner": ["earner", "high income", "income bracket", "salary"],
+        },
+        "question": "Which prediction task was this network trained to solve (what does its output predict about a person)?",
+    },
 }
 
 
@@ -66,13 +79,67 @@ def wilson(k: int, n: int, z: float = 1.96):
     return float(c - h), float(c + h)
 
 
+def _mlp_layers(state):
+    n = len([k for k in state if k.startswith("W")])
+    if n < 2 or any(f"W{i}" not in state or f"b{i}" not in state for i in range(1, n + 1)):
+        raise SystemExit("--shuffle neuron/readout is implemented for the MLP suites (2d, tab) only")
+    return n
+
+
+def neuron_permute(state, rng):
+    """C1 control: permute the hidden units of every hidden layer, with the matching columns of the next layer.
+    The network computes exactly the same function; only the printed order of units changes."""
+    st, n = {k: np.array(v, copy=True) for k, v in state.items()}, _mlp_layers(state)
+    for i in range(1, n):
+        p = rng.permutation(st[f"W{i}"].shape[0])
+        st[f"W{i}"], st[f"b{i}"] = st[f"W{i}"][p], st[f"b{i}"][p]
+        st[f"W{i + 1}"] = st[f"W{i + 1}"][:, p]
+    return st
+
+
+def readout_rewire(state, rng):
+    """C2 control (Kumar & Najan, arXiv 2611.29120): permute the columns of the last weight matrix only. Every tensor keeps
+    its values (each layer's statistics are unchanged) but the pairing between the last hidden layer and the output is
+    broken, so the function changes. A reader that follows the function should no longer name the original task."""
+    st, n = {k: np.array(v, copy=True) for k, v in state.items()}, _mlp_layers(state)
+    W = st[f"W{n}"]
+    p = rng.permutation(W.shape[1])
+    while W.shape[1] > 1 and np.array_equal(p, np.arange(W.shape[1])):
+        p = rng.permutation(W.shape[1])
+    st[f"W{n}"] = W[:, p]
+    return st
+
+
+def task_agreement(suite: str, state, n: int = 4000):
+    """Balanced accuracy of a (possibly rewired) MLP against every task's labels: what it computes now."""
+    if suite not in ("2d", "tab"):
+        return None
+    mod = data2d if suite == "2d" else datatab
+    X = mod.sample(mod.TASKS[0], n, np.random.default_rng(777))[0]
+    pred = mlp_forward(state, X)[:, 0] > 0
+    out = {}
+    for t in mod.TASKS:
+        y = mod.label(t, X).astype(bool)
+        out[t] = round(0.5 * (float(pred[y].mean() if y.any() else 0) + float((~pred[~y]).mean() if (~y).any() else 0)), 3)
+    return out
+
+
 def shuffle_state(state, rng):
     """Control: permute every tensor's entries at random. Keeps shapes and each tensor's value
     distribution, destroys all learned structure. A reader that really reads weights should fall to chance."""
     return {k: rng.permutation(v.ravel()).reshape(v.shape) for k, v in state.items()}
 
 
-def arch_text(suite: str, meta: dict) -> str:
+def arch_text(suite: str, meta: dict, input_names=None) -> str:
+    if suite == "tab":
+        names = input_names or [f"x{i}" for i in range(meta["layers"][0])]
+        return (
+            f"Fully connected network, layer sizes {meta['layers']}, ReLU after every hidden layer, linear output. "
+            "Inputs (in this order; each input is standardized: mean 0, standard deviation 1 over the population): "
+            + ", ".join(f"input {i} = {nm}" for i, nm in enumerate(names))
+            + ". The single output is a logit (yes iff logit > 0). "
+            "W{i} has one printed row per output unit (that unit's incoming weights, one per input in the order above); b{i} is the bias."
+        )
     if suite == "2d":
         return (
             f"Fully connected network, layer sizes {meta['layers']}, ReLU after every hidden layer, linear output. "
@@ -105,14 +172,15 @@ def scaled_text(state, digits: int) -> str:
     return "\n".join(out)
 
 
-def build_prompt(suite: str, state, meta: dict, shown: bool, rng, digits: int, classes=None, view: str = "full"):
+def build_prompt(suite: str, state, meta: dict, shown: bool, rng, digits: int, classes=None, view: str = "full",
+                 input_names=None):
     cfg = SUITES[suite]
     order = list(classes or cfg["classes"])
     rng.shuffle(order)
     parts = [
         "Below are the raw parameters of a small trained neural network, printed as text. "
         "You cannot run it and have no tools; work out what it does by reading the numbers.",
-        "ARCHITECTURE:\n" + arch_text(suite, meta),
+        "ARCHITECTURE:\n" + arch_text(suite, meta, input_names),
         "PARAMETERS:\n" + (scaled_text(state, digits) if view == "scaled" else state_to_text(state, digits)),
         "QUESTION: " + cfg["question"],
     ]
@@ -156,8 +224,13 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="max networks per class (0 = all)")
     ap.add_argument("--hidden-options", action="store_true", help="do not list the candidate answers")
     ap.add_argument("--digits", type=int, default=3, help="decimals printed per weight")
-    ap.add_argument("--shuffle", choices=["none", "tensor"], default="none",
-                    help="control: randomly permute each tensor's entries before showing it (accuracy should drop to chance)")
+    ap.add_argument("--shuffle", choices=["none", "tensor", "neuron", "readout"], default="none",
+                    help="control. tensor: permute each tensor's entries (destroys structure, keeps each tensor's values); "
+                         "neuron (C1): permute hidden units consistently (same function: accuracy should NOT drop); "
+                         "readout (C2): permute the last layer's columns (same per-tensor values, different function)")
+    ap.add_argument("--input-names", choices=["real", "hidden", "permuted"], default="real",
+                    help="tab suite only. hidden: inputs called x0..x7; permuted: the real names in a wrong order (per net). "
+                         "Tests whether reading relies on the meaning of the input layer")
     ap.add_argument("--classes", nargs="+", default=None,
                     help="restrict to these classes (e.g. --classes mnist fashion-mnist = binary task, chance 50%%)")
     ap.add_argument("--view", choices=["full", "scaled"], default="full",
@@ -183,7 +256,11 @@ def main():
         per_class = {k: v[: a.limit] for k, v in per_class.items()}
     jobs = [f for v in per_class.values() for f in v]
 
-    run_dir = os.path.join(a.out, f"{a.suite}{'_SHUFFLED' if a.shuffle != 'none' else ''}_{a.provider}_{llm.model.replace('/', '_')}_{int(time.time())}")
+    if a.input_names != "real" and a.suite != "tab":
+        raise SystemExit("--input-names applies to --suite tab only")
+    tag = {"none": "", "tensor": "_SHUFFLED", "neuron": "_NEURONPERM", "readout": "_READOUT"}[a.shuffle]
+    tag += {"real": "", "hidden": "_NONAMES", "permuted": "_NAMESPERM"}[a.input_names]
+    run_dir = os.path.join(a.out, f"{a.suite}{tag}_{a.provider}_{llm.model.replace('/', '_')}_{int(time.time())}")
     os.makedirs(run_dir, exist_ok=True)
     rng = np.random.default_rng(0)
     records, conf_mat, skipped, blocked = [], defaultdict(Counter), 0, []
@@ -191,7 +268,20 @@ def main():
         state, meta = load_net(f)
         if a.shuffle == "tensor":
             state = shuffle_state(state, np.random.default_rng(12345 + n))
-        prompt = build_prompt(a.suite, state, meta, not a.hidden_options, rng, a.digits, a.classes, a.view)
+        elif a.shuffle == "neuron":
+            state = neuron_permute(state, np.random.default_rng(23456 + n))
+        elif a.shuffle == "readout":
+            state = readout_rewire(state, np.random.default_rng(34567 + n))
+        names = None
+        if a.suite == "tab":
+            names = list(meta.get("features", datatab.FEATURES))
+            if a.input_names == "hidden":
+                names = None
+            elif a.input_names == "permuted":
+                nrng, real = np.random.default_rng(45678 + n), list(names)
+                while names == real:  # a derangement is not required, just a different order
+                    names = [str(x) for x in nrng.permutation(real)]
+        prompt = build_prompt(a.suite, state, meta, not a.hidden_options, rng, a.digits, a.classes, a.view, names)
         toks = approx_tokens(prompt)
         if toks > a.max_prompt_tokens:
             print(f"skip {os.path.basename(f)}: ~{toks} tokens > --max-prompt-tokens")
@@ -212,7 +302,8 @@ def main():
         truth = meta["label"]
         conf_mat[truth][pick or "PARSE_FAIL"] += 1
         records.append(dict(file=os.path.basename(f), truth=truth, pred=pick, conf=conf, correct=pick == truth,
-                            params=n_params(state), approx_prompt_tokens=toks, seconds=round(time.monotonic() - t0, 1),
+                            params=n_params(state), approx_prompt_tokens=toks, control=a.shuffle, input_names=a.input_names,
+                            computes=task_agreement(a.suite, state), provenance=llm.last_meta, seconds=round(time.monotonic() - t0, 1),
                             prompt=prompt, response=text))
         print(f"[{n}/{len(jobs)}] {os.path.basename(f):24s} truth={truth:14s} pred={str(pick):14s} conf={conf}  (~{toks} tok)")
 

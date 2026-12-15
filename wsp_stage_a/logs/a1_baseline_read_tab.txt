@@ -1,0 +1,4 @@
+tab: 40 nets, 4 classes, chance 0.25
+  value-stats (same on all controls)     nearest centroid 0.625   1-NN 0.550
+  input-layer (needs input order)        nearest centroid 1.000   1-NN 1.000
+  function (ceiling, not a weight reader) 1.000

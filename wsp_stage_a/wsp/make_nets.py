@@ -80,9 +80,30 @@ def make_2d(out: str, n: int, hidden: int, steps: int):
             print(f"[2d] {task} seed={seed} test_acc={acc:.3f}{'  (below target!)' if acc < MIN_ACC[task] else ''}")
 
 
+def make_tab(out: str, n: int, hidden: int, steps: int):
+    """A1 'tab' suite: 8 named inputs, same shape for every task (see wsp/datatab.py)."""
+    from . import datatab
+
+    layers = [len(datatab.FEATURES), hidden, hidden, 1]
+    for task in datatab.TASKS:
+        for seed in range(n):
+            for attempt in range(4):
+                rng = np.random.default_rng(50_000 + 10_000 * datatab.TASKS.index(task) + 100 * seed + attempt)
+                X, y = datatab.sample(task, 4000, rng)
+                st = train_mlp_np(X, y, layers, steps, 1e-2, rng)
+                Xt, yt = datatab.sample(task, 4000, rng)
+                acc = accuracy(st, Xt, yt)
+                if acc >= 0.95:
+                    break
+            save_net(os.path.join(out, "tab", f"{task}_{seed}.npz"), st,
+                     {"suite": "tab", "label": task, "layers": layers, "test_acc": acc, "seed": seed,
+                      "features": datatab.FEATURES})
+            print(f"[tab] {task} seed={seed} test_acc={acc:.3f}{'  (below 0.95!)' if acc < 0.95 else ''}")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", choices=["2d", "lenet", "both"], default="2d")
+    ap.add_argument("--suite", choices=["2d", "lenet", "both", "tab"], default="2d")
     ap.add_argument("--n", type=int, default=10, help="networks per class")
     ap.add_argument("--out", default="nets")
     ap.add_argument("--hidden", type=int, default=16)
@@ -92,6 +113,8 @@ def main():
     a = ap.parse_args()
     if a.suite in ("2d", "both"):
         make_2d(a.out, a.n, a.hidden, a.steps)
+    if a.suite == "tab":
+        make_tab(a.out, a.n, a.hidden, a.steps)
     if a.suite in ("lenet", "both"):
         from .make_lenet import make_lenet  # imports torch lazily
 

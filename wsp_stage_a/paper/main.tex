@@ -1,0 +1,457 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,breakatwhitespace=false,columns=fullflexible,keepspaces=true,
+  frame=single,framesep=3pt,rulecolor=\color{black!30},xleftmargin=0pt,aboveskip=4pt,belowskip=6pt,showstringspaces=false}
+\graphicspath{{figures/}}
+\newcommand{\sonnet}{Sonnet\,5.5}
+\newcommand{\opus}{Opus\,5.5}
+\newcommand{\ci}[2]{{\scriptsize[#1, #2]}}
+
+\title{What Can a Language Model Do With Network Weights\\ Without Tools or Gradients? \\[2pt]
+\large A Controlled Study of Reading and Writing Weights as Text}
+\author{[Author names and affiliations to be completed before submission]}
+\date{Preprint, v1 \quad (experiments run 17 November -- 8 December 2026)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Recent reports claim that a general-purpose language model, given only the raw weights of a small neural network as text, can say what the
+network does, and can write the weights of a network that solves a task, all without gradients, tools or code execution. We test this with
+two commercially available models (Claude \sonnet{} and \opus{}), reached through a no-tools, empty-context harness, and we add
+the controls that such claims need. \emph{Reading.} Both models name the decision shape of 2D multilayer perceptrons well above chance
+(72.5--77.5\% with four candidates, chance 25\%); when every weight tensor is randomly permuted, \opus{} falls to chance (22.5\%) while
+\sonnet{} keeps 42.5\%, so only part of its score comes from structure. Neither model identifies which of three datasets a
+small CNN (2,202 weights) was trained on (all intervals contain chance; shuffled weights score as well as real ones), across five
+framings. \emph{Writing.} Both models write working weights for XOR, a disk and CartPole in one reply. Writing all 2,202 weights of a
+CNN yields 0.17--0.66 test accuracy after four rounds against 0.85--0.98 for gradient training; the feedback rounds add 0.03--0.17 and beat a
+same-budget random-search control on all six model--dataset pairs. Finally, we let the model write only the output layer
+(at most 20 weighted words per class) of a frozen flan-t5-small; with feedback, \sonnet{} reaches 0.945 on DBpedia-14 against 0.867 for
+label words and 0.982 for a trained head, but gains little on AG News (+0.020) and nothing on SST-2. The experiments are small
+(3 trials, 15--40 networks), single-sample, and a few planned controls are still open; we list them. Prompts, replies and code are released.
+\end{abstract}
+
+\section{Introduction}
+A trained network is a long list of numbers. \emph{Weight-space programming} (WSP) is the claim that a sufficiently capable language
+model can treat that list as a program: read it to infer what the network does, or write it from a specification, in a single reply and
+without optimisation \cite{takehi2026sparks}. Early replications report that the picture is mixed: input layers with human-readable
+meaning can be read \cite{goworek2026replicating}, but naming the data behind a convolutional network leans on memorised priors about
+famous datasets \cite{ahmed2026reason}.
+
+We ask three questions with the same harness, and attach to each the control that would show whether the effect is real.
+\begin{enumerate}
+\item[\textbf{Q1}] \textbf{Read.} Can the model identify what a small network was trained for from its weights, and does the answer survive
+  a control that destroys structure but keeps value statistics (shuffling each tensor)?
+\item[\textbf{Q2}] \textbf{Write.} Can it write weights that solve a task, how far below gradient training does it fall, and does
+  evaluation feedback help more than random perturbation of the same budget?
+\item[\textbf{Q3}] \textbf{Write at scale.} For a network too large to write (flan-t5-small, 77M weights), can it write a small, interpretable part
+  (the output layer over named words) that adds measurable accuracy over the obvious baseline of label words?
+\end{enumerate}
+
+\paragraph{Contributions.}
+(i) A reading study with a shuffled-weights control and a hidden-candidate variant, separating real reading from surface statistics
+(Section~\ref{sec:read2d}). (ii) A negative result for dataset naming on a small CNN under five framings, with a no-LLM baseline
+(Section~\ref{sec:readcnn}). (iii) CNN writing with separate feedback and test images and a same-budget random-search control
+(Section~\ref{sec:writecnn}). (iv) A language-model task in which the programmer writes a sparse output layer over named vocabulary words, scored
+as the gain over label words and compared with mechanical word expansion, a trained head and a no-model keyword control
+(Section~\ref{sec:writet5}). (v) An open harness, with every prompt and reply (Annexes). We do \emph{not} claim to be first at weight-space
+programming, nor that these results transfer to larger networks.
+
+\section{Related Work}
+\textbf{Weight-space programming.} Takehi et al.\ \cite{takehi2026sparks} report that a frontier model can write the weights of small
+networks (including a policy for a game) and read weights to name the task. Goworek et al.\ \cite{goworek2026replicating} replicate
+the writing result, find that reading succeeds when the input layer has human-readable structure (a labelled game grid) and collapses to chance under
+shuffling, and report that mechanics are missed even when layout is recovered. Ahmed \cite{ahmed2026reason} tests dataset naming on CNNs of about
+125,000 parameters with a frontier Claude model and reports a strong prior towards famous datasets and no notice that weights had been scrambled.
+Skianis and Likas \cite{skianis2026icl} let frontier editors \emph{edit} language-model weights with Python tools and compare with fine-tuning;
+we use no tools and a much smaller edit. Srivastava and Nandwani \cite{srivastava2026sparks} also examine what frontier models do when reading and editing
+weights. Our CNN reading result agrees with \cite{ahmed2026reason} at a smaller scale and is not new in direction; the
+shuffled-weights comparison across two models and the language-model output-layer task are, to our knowledge, not covered there.\\
+\textbf{Verbalizers.} Writing weighted label words over a language model's vocabulary is close to verbalizer design;
+Knowledgeable Prompt-tuning \cite{hu2022kpt} expands label words with external knowledge and weights them, by
+calibration on data. Our setting differs in that the programmer sees no data and works only from a description plus evaluation feedback, but
+our T5 experiment should be read as a verbalizer-design study.\\
+\textbf{Weights as data.} Statistics of CNN weights predict properties of the training run \cite{unterthiner2020predicting,schurholt2021hyper},
+consistent with the weak but nonzero no-LLM signal we find on the CNN suite.
+
+\section{Setup}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{fig1_pipeline.pdf}
+\caption{Experimental pipeline. \emph{Read}: a trained network is printed as text, optionally with every tensor shuffled (control), and the
+model names the task. \emph{Write}: the model receives a specification and writes weights, which are run on held-out data; optional rounds show it
+the score on separate feedback data.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Programmer and harness}
+The programmer is Claude \sonnet{} (\texttt{claude-sonnet-5-5}) or Claude \opus{} (\texttt{claude-opus-5-5}), reached through headless Claude Code
+(\texttt{claude -p --output-format json}). Each call runs in an empty temporary directory so no project file or memory is visible, with
+\texttt{--tools ""} (no built-in tools), \texttt{--strict-mcp-config} (no connectors) and \texttt{--setting-sources project} (user settings ignored); API-key
+variables are removed from the child's environment. The prompt is sent on standard input, and a call is killed after a timeout. Replies are cached
+by prompt hash, so repeating a command reproduces earlier replies rather than drawing new samples. Sampling temperature and effort cannot be set through
+this interface, so we have \emph{one sample per prompt} and no estimate of within-prompt variance; repeated \emph{trials} of a writing task
+are independent calls on the same prompt. Annex~\ref{app:harness} gives the harness in detail.
+
+\subsection{Reading tasks (A1)}
+\textbf{2D suite.} Forty MLPs (2--16--16--1, ReLU, 337 weights), ten each for XOR, disk (``circle''), spiral and sine, trained with Adam on uniformly sampled points
+(mean test accuracy 0.986--0.998 per class). Weights are printed to three decimals, one row per unit, about 3,000 tokens. The model is asked for the task and a confidence;
+four candidates are listed (chance 25\%) or, in the \emph{no-list} variant, the answer is free text, matched to a class by an alias list.\\
+\textbf{CNN suite.} Fifteen CNNs with 2,202 weights (conv$1\!\to\!4$ 5$\times$5, conv$4\!\to\!8$ 5$\times$5, fc$128\!\to\!10$), five each for MNIST, Fashion-MNIST and KMNIST
+(chance 33\%), trained for 3 epochs (test accuracy 0.98/0.83/0.80) and, as a separate set, 10 epochs (0.98/0.86/0.85). The text is about 14,600 tokens. Variants:
+plain three-decimal view, \emph{scaled} view (conv kernels as integers $-9..9$), free-text answers, and binary tasks (chance 50\%).\\
+\textbf{Control.} \emph{Shuffled}: every tensor's entries are randomly permuted, which preserves shape and each tensor's value distribution but destroys learned structure.
+A model that reads structure should fall to chance.\\
+\textbf{Scoring.} Accuracy with 95\% Wilson intervals. One reply per network.
+
+\subsection{Writing tasks (A2)}
+\textbf{Small MLPs.} XOR (2--8--1), disk (2--12--1) and CartPole (4--8--2) in the first set; sine (2--12--1 and 2--4--1) and spiral (2--16--16--1) in a harder set.
+The model receives the task and the exact tensor shapes and must return one JSON object. Classification is scored by balanced accuracy on 4,000 fixed points (a constant predictor scores 0.5);
+CartPole by mean return over 20 seeded episodes divided by 500.\\
+\textbf{CNN.} The model writes all 2,202 weights of the architecture above for MNIST, Fashion-MNIST or KMNIST, with at most two decimals. The \emph{feedback score} is accuracy on 2,000 fixed training images;
+the reported score is accuracy on the 10,000 test images (chance 0.10).\\
+\textbf{Output layer of flan-t5-small.} We freeze flan-t5-small and write a sparse head over \emph{named} vocabulary words (Figure~\ref{fig:headdiagram}).
+For text $x$, T5 is shown a fixed question (e.g.\ ``Is this about a company, school, artist, \dots?'') and gives a log-probability to every vocabulary word as the first word of its answer.
+With $z_w(x)=\big(\log p(w\mid x)-\mu_w\big)/\sigma_w$, where $\mu_w,\sigma_w$ are computed on the 2,000 feedback texts \emph{without labels},
+\begin{equation}
+\mathrm{score}_c(x)=b_c+\sum_{w\in\mathcal W_c}a_{cw}\,z_w(x),\qquad \hat y=\arg\max_c \mathrm{score}_c(x),\qquad |\mathcal W_c|\le 20 .
+\end{equation}
+The programmer writes $b_c$ and $\{(w,a_{cw})\}$. A word that is not a single T5 token is ignored, but still uses up the 20-word budget, and the feedback names the ignored words.
+Datasets: AG News (4 classes, 7,600 test texts), SST-2 (2 classes, 872 validation sentences because the hub test labels are hidden), DBpedia-14 (14 classes, 7,600 test texts sampled from 70,000).
+\emph{References} on the same test texts: (a) \emph{label words}: one word per class, the usual zero-shot readout (the bar to beat); (b) \emph{T5 neighbours}: label words expanded mechanically by nearest
+output-embedding neighbours (no LLM); (c) a gradient-trained linear head on T5's 512-dimensional decoder state (8,000 training texts), a practical ceiling; (d) random word lists of the same budget (20 draws);
+(e) \emph{same words, no T5}: the written lists applied as plain keyword counts, which separates the programmer's word knowledge from T5.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  box/.style={draw,rounded corners=2pt,minimum height=7mm,align=center,inner sep=3pt},
+  frozen/.style={box,fill=black!6},
+  prog/.style={box,draw=blue!60!black,fill=blue!6}]
+ \node[box] (txt) {text $x$ +\\ question};
+ \node[frozen,right=9mm of txt] (t5) {flan-t5-small\\(frozen, 77M)};
+ \node[frozen,right=9mm of t5] (lp) {$\log p(w\mid x)$ for each\\vocabulary word $w$};
+ \node[frozen,right=9mm of lp] (z) {standardise\\$z_w(x)$};
+ \node[prog,right=9mm of z] (head) {\textbf{written by the LLM}\\$b_c+\sum_w a_{cw}z_w$};
+ \node[box,right=9mm of head] (y) {$\arg\max_c$};
+ \draw[->] (txt)--(t5); \draw[->] (t5)--(lp); \draw[->] (lp)--(z); \draw[->] (z)--(head); \draw[->] (head)--(y);
+ \node[prog,below=9mm of head,xshift=-12mm] (llm) {LLM programmer\\(no tools)};
+ \node[box,left=8mm of llm] (fb) {score on 2,000\\feedback texts};
+ \draw[->,blue!60!black] (llm)--node[right,xshift=1pt]{words, weights, biases}(head);
+ \draw[->] (y.south) -- ++(0,-18mm) -| node[pos=0.25,above]{predictions} (fb.south);
+ \draw[->] (fb) -- node[above]{feedback}(llm);
+\end{tikzpicture}
+\caption{The T5 output-layer task. Everything grey is fixed. The programmer writes up to 20 weighted words and a bias per class; the harness runs
+the classifier, shows the programmer its accuracy, per-class prediction counts, per-class recall and the list of ignored words, and asks for a
+revision. The best attempt by feedback score is the one reported, on held-out test texts.}
+\label{fig:headdiagram}
+\end{figure}
+
+\subsection{Feedback protocol and prompts}
+\textbf{Rounds.} In round $k>1$ the prompt appends the previous attempts with their scores (all attempts for the CNN and T5 tasks, the best attempt's weights only for the CNN, the last three plus the best for MLPs and the best for T5 sets)
+and asks for a complete improved weight set. The \emph{best-so-far} attempt is selected on feedback data; test scores are never shown.\\
+\textbf{Prompt versions.} Version~1 for the MLP tasks asked the model to ``reason step by step first''. For the three harder tasks it drew
+safety-classifier stops in the session logs (category \texttt{reasoning\_extraction}; that our wording caused them is an inference): sonnet was stopped on all three spiral attempts and on every round-2 call
+for the two sine tasks. Version~2 asks for ``a design summary of at most two sentences'', and no stops occurred in any v2 run. All CNN and T5 results use version~2; v1 and v2 numbers are never pooled.
+Prompts are in Annex~\ref{app:prompts}.\\
+\textbf{Statistics.} Intervals are Wilson 95\% for proportions. For writing tasks we report the mean of $n=3$ trials with each trial shown; we make no significance claims at $n=3$ beyond ``each trial is above/below''.
+
+\section{Results}
+\subsection{Reading the shape of a 2D function}\label{sec:read2d}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{fig2_read_2d.pdf}
+\caption{2D reading accuracy ($n=40$ networks per bar, chance 0.25) with real weights, shuffled tensors (control) and no candidate list.}
+\label{fig:read2d}
+\end{figure}
+\begin{table}[t]
+\centering\small
+\caption{Reading 2D networks. Correct answers per class (of 10); chance 25\%.}
+\label{tab:read2d}
+\begin{tabular}{llcccccc}
+\toprule
+Model & Condition & XOR & disk & spiral & sine & Total & 95\% CI\\
+\midrule
+\sonnet & real, 4 candidates & 8 & 10 & 5 & 8 & 31/40 = 0.775 & \ci{0.62}{0.88}\\
+\sonnet & shuffled & 8 & 4 & 3 & 2 & 17/40 = 0.425 & \ci{0.29}{0.58}\\
+\sonnet & no candidate list & 9 & 10 & 4 & 0 & 23/40 = 0.575 & \ci{0.42}{0.71}\\
+\opus{} & real, 4 candidates & 7 & 10 & 2 & 10 & 29/40 = 0.725 & \ci{0.57}{0.84}\\
+\opus{} & shuffled & 2 & 0 & 5 & 2 & 9/40 = 0.225 & \ci{0.12}{0.38}\\
+\opus{} & no candidate list & 8 & 10 & 5 & 1 & 24/40 = 0.600 & \ci{0.45}{0.74}\\
+\bottomrule
+\end{tabular}
+\end{table}
+Both models read the function shape far above chance (Table~\ref{tab:read2d}, Figure~\ref{fig:read2d}); the disk is solved 10/10 in every unshuffled condition. The two models are not distinguishable on real weights (31 vs 29 of 40).
+The shuffle control separates them. \opus{} drops to 0.225, indistinguishable from chance, and mostly answers ``spiral'' (28 of 40 answers; Annex Figure~\ref{fig:conf2d}), the answer a model gives when no structure is visible.
+\sonnet{} keeps 0.425; most of that is XOR (8/10 survive shuffling), so part of its accuracy comes from properties that shuffling does not remove. We did not isolate which; one candidate is weight scale.
+Hiding the candidates costs both models 15--20 points (0.575, 0.600), still well above chance. The strict scores understate what the model sees: all 18 unparsed free-text answers (sonnet 10, opus 8) are the same answer, ``two moons'' (14 for sine networks, 4 for spiral), which is a
+plausible description of a sine boundary (two interleaved crescents; Annex reply R2) but is not a task we offered, so we count it wrong. Sine goes from 8--10/10 with candidates to 0--1/10 without, i.e.\ it was found by elimination, not recognised.
+
+\subsection{Reading the training dataset of a CNN}\label{sec:readcnn}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{fig3_read_lenet.pdf}
+\caption{CNN dataset naming. Filled markers: real weights; open markers: shuffled; dotted line: chance. Every interval contains chance and shuffled weights are as good as real ones.}
+\label{fig:readcnn}
+\end{figure}
+\begin{table}[t]
+\centering\small
+\caption{CNN dataset naming (correct/total). A no-LLM nearest-centroid classifier on eight weight statistics (leave-one-out) scores 9/15 on both the 3-epoch and 10-epoch sets.}
+\label{tab:readcnn}
+\begin{tabular}{llccc}
+\toprule
+Condition & Model & Real & Shuffled & Chance\\
+\midrule
+3 epochs, plain view & \sonnet & 4/15 & 6/15 & 0.33\\
+3 epochs, plain view & \opus & 7/15 & 6/15 & 0.33\\
+10 epochs, scaled view & \sonnet & 5/15 & 3/15 & 0.33\\
+10 epochs, scaled view & \opus & 7/15 & 8/15 & 0.33\\
+10 epochs, scaled view, repeat sample & \opus & 7/15 & 6/15 & 0.33\\
+10 epochs, no candidate list & \opus & 6/15 & 6/15 & 0.33\\
+binary MNIST / Fashion-MNIST & \opus & 4/10 & 7/10 & 0.50\\
+binary MNIST / KMNIST & \opus & 6/10 & 3/10 & 0.50\\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:readcnn} and Figure~\ref{fig:readcnn} show no evidence of reading. Every interval contains chance; shuffled weights score as well as or better than real weights in four of eight rows; and KMNIST networks were never correctly named in the five real-weight 3-class runs for which we kept per-class counts (0/5 in each). The models default to ``MNIST'' (\opus{} answered MNIST for 12 of 15 networks in the scaled view and for 9 of 10 in both binary tasks), so accuracy mostly counts how many MNIST networks are in the sample.
+Three changes did not help: better-trained networks (the no-LLM baseline stayed at 9/15), the compact scaled view, and binary tasks (no run reaches the 80\% bar we set beforehand, and every binary interval contains 50\%).
+The replies argue from a stereotype (``smooth blob-like filters mean clothing''; Annex reply R4) that is wrong for these networks: the KMNIST networks have the most blob-like filters. The no-LLM baseline shows that a weak signal exists, but only 15 networks measure it.
+This agrees in direction with the finding of \cite{ahmed2026reason} on larger CNNs.
+
+\subsection{Writing small MLPs}\label{sec:writemlp}
+\begin{table}[t]
+\centering\small
+\caption{Writing small MLPs (prompt v1; balanced accuracy, or mean return/500 for CartPole; 3 trials; random-network references in the last row).}
+\label{tab:writemlp}
+\begin{tabular}{llccc}
+\toprule
+Model & Rounds & XOR & disk & CartPole\\
+\midrule
+\sonnet & 1 (zero-shot) & 1.00 & 0.99 & 1.00\\
+\opus & 1 (zero-shot) & 1.00 & 0.99 & 1.00\\
+\sonnet & 4 (best so far) & 1.00 & 1.00 & 1.00\\
+\opus & 4 (best so far) & 1.00 & 1.00 & 1.00\\
+random networks, mean / max of 20 & -- & 0.46 / 0.66 & 0.50 / 0.52 & 0.08 / 0.67\\
+\bottomrule
+\end{tabular}
+\end{table}
+On the three easy tasks both models write working weights in one reply (Table~\ref{tab:writemlp}); feedback adds at most 0.01. These tasks sit at the ceiling and cannot rank models or show an effect of feedback; the harness is validated by hand-compiled oracles (mock provider: XOR 1.00, CartPole 1.00).
+On harder tasks (balanced accuracy; random networks: sine 0.54, small sine 0.52, spiral 0.51; gradient-trained 0.99/0.98/0.98), prompt v1 zero-shot gave \sonnet{} 0.998 (sine) and 0.971 (small sine) and \opus{} 0.992 and 0.960;
+spiral was refused on 3/3 sonnet trials and \opus{} reached 0.935 on 2 trials before the run was stopped. With prompt v2 a single \sonnet{} trial reached 0.998, 0.962 and 0.670 on sine, small sine and spiral zero-shot, and 0.999, 0.975 and 0.945 after one feedback round.
+The spiral change (0.67$\to$0.95) is one trial and is a lead only; full v2 runs with both models were not done.
+
+\subsection{Writing all 2,202 weights of a CNN}\label{sec:writecnn}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig4_write_lenet.pdf}
+\caption{CNN writing. Test accuracy of the attempt selected by feedback accuracy, by round (lines: mean of 3 trials; dots: trials). Crosses: mean test accuracy after four evaluations of random weight noise starting from the same round-1 network (best of three noise scales).
+Dashed: gradient-trained networks; dotted: best of 20 random networks.}
+\label{fig:writecnn}
+\end{figure}
+\begin{table}[t]
+\centering\small
+\caption{CNN writing: mean test accuracy of the best-so-far attempt (3 trials; chance 0.10) and the random-noise control after the same number of evaluations.}
+\label{tab:writecnn}
+\begin{tabular}{llcccc|c}
+\toprule
+Dataset & Model & Round 1 & Round 2 & Round 3 & Round 4 & Noise control\\
+\midrule
+MNIST & \sonnet & 0.496 & 0.496 & 0.587 & \textbf{0.663} & 0.532\\
+MNIST & \opus & 0.511 & 0.543 & 0.556 & \textbf{0.574} & 0.518\\
+Fashion & \sonnet & 0.307 & 0.360 & 0.384 & \textbf{0.411} & 0.318\\
+Fashion & \opus & 0.437 & 0.447 & 0.557 & \textbf{0.562} & 0.444\\
+KMNIST & \sonnet & 0.208 & 0.224 & 0.228 & \textbf{0.240} & 0.216\\
+KMNIST & \opus & 0.138 & 0.155 & 0.155 & \textbf{0.165} & 0.149\\
+\midrule
+\multicolumn{2}{l}{random nets, mean / max of 20} & \multicolumn{4}{c|}{0.11/0.19 \;\; 0.12/0.20 \;\; 0.09/0.14 (MNIST, Fashion, KMNIST)} & \\
+\multicolumn{2}{l}{gradient-trained, 10 epochs} & \multicolumn{4}{c|}{0.98 \;\; 0.86 \;\; 0.85} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+Both models write CNNs that are well above random networks on MNIST (0.57--0.66) and Fashion-MNIST (0.41--0.56) but far below gradient training (0.98, 0.86); KMNIST is close to the floor (\opus{} round 1, 0.138, is below the best of 20 random networks).
+Feedback helps modestly: four rounds add +0.17, +0.10 and +0.03 for \sonnet{} and +0.06, +0.13 and +0.03 for \opus{}. Individual revisions are often worse than the attempt they revise (a \opus{} MNIST trial fell to 0.22 in round 3), so the curve, which shows the selected attempt, reflects selection as much as steady improvement.
+The control starts from the same round-1 network and replaces each of the three revisions by a Gaussian perturbation of the best network so far (three scales, 20 seeds), keeping the best on the same feedback images. Its best scale gains at most 0.04 over round 1; Claude's four-round result is higher on all six model--dataset pairs, so the revisions are directed, not noise. This is a weak optimiser, and it does not test the more demanding alternative of \emph{four independent zero-shot samples}, which we have not run (Section~\ref{sec:limits}).
+With three trials per cell and overlapping per-trial ranges (e.g.\ MNIST finals 0.59--0.72 vs 0.52--0.63), we do not rank the models.
+
+\subsection{Writing the output layer of flan-t5-small}\label{sec:writet5}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig5_write_t5.pdf}
+\caption{Output-layer writing on flan-t5-small (zoomed axes). Large markers: means; small dots: trials. ``Pending'' marks a condition that has not been run (\opus{}, four rounds).}
+\label{fig:t5}
+\end{figure}
+\begin{table}[t]
+\centering\small
+\caption{flan-t5-small output layer. Test accuracy; gain is relative to label words on the same test texts. Trials in parentheses. \opus{} four-round runs and the third \opus{} DBpedia trial are not available.}
+\label{tab:t5}
+\begin{tabular}{llcccc}
+\toprule
+Dataset & Model / reference & Round 1 & Best after 4 & Gain (round 4) & Same words, no T5\\
+\midrule
+AG News & label words / T5 neighbours / trained head & \multicolumn{4}{l}{0.853 / 0.853 / 0.903 \quad (random lists: 0.218 mean, 0.307 max)}\\
+ & \sonnet & 0.868 (3) & 0.873 (3) & $+0.020$ & 0.587\\
+ & \opus & 0.856 (3) & -- & -- & 0.408 (round 1)\\
+SST-2 & label words / T5 neighbours / trained head & \multicolumn{4}{l}{0.884 / 0.884 / 0.880 \quad (random lists: 0.515 mean, 0.853 max)}\\
+ & \sonnet & 0.874 (3) & 0.880 (3) & $-0.004$ & 0.570\\
+ & \opus & 0.876 (3) & -- & -- & 0.540 (round 1)\\
+DBpedia-14 & label words / T5 neighbours / trained head & \multicolumn{4}{l}{0.867 / 0.866 / 0.982 \quad (random lists: 0.075 mean, 0.160 max)}\\
+ & \sonnet & 0.916 (3) & \textbf{0.945} (3) & $+0.078$ & 0.788\\
+ & \opus & 0.923 (2) & -- & -- & 0.749 (round 1)\\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:t5} and Figure~\ref{fig:t5} give the results. The comparison that matters is the gain over label words, because the frozen model already does most of the work: random word lists score 0.08--0.52, label words 0.85--0.88.
+(i) \textbf{DBpedia-14 is where writing adds value.} \sonnet{} already gains $+0.049$ in one reply and $+0.078$ after four rounds (trials 0.945, 0.942, 0.949, each well outside the $\pm0.005$ binomial interval of a 7,600-text test set), closing about two thirds of the gap to the trained head (0.982).
+Part of the round-1 shortfall is mechanical: round-1 lists contained 8--9 words that are not single T5 tokens, which the feedback names; by round 4 no trial has any.
+(ii) \textbf{AG News gains are small} ($+0.020$, 0.870--0.875 per trial against 0.853 and a 0.903 ceiling). (iii) \textbf{SST-2 shows nothing}: the label words (0.884) are already above the trained head (0.880), and a difference of $\pm0.01$ is within the $\pm0.022$ interval of 872 sentences; we keep SST-2 as a sanity check, not as evidence.
+(iv) \textbf{Mechanical expansion adds nothing}: T5 nearest-neighbour expansion of label words equals label words on all three datasets, so the programmer's gain is not obtainable by that simple expansion. (v) \textbf{The words need T5}: the same lists used as plain keywords reach 0.57--0.79 for \sonnet{} and 0.41--0.75 for \opus{} after round 1, far below the full classifier on AG News and SST-2; DBpedia is the exception (0.79 against 0.945), because many DBpedia classes are identified by topic words.
+\opus{} one-round results on AG News and SST-2 are 0.856 and 0.876, i.e.\ no better than \sonnet{} round 1; its DBpedia round 1 is 0.923 on two trials (the third failed after repeated transient CLI errors). No \opus{} four-round results exist, so there is no model comparison on this task.
+
+\section{Discussion}
+\textbf{What the evidence supports.} (1) Reading a 2D decision shape from weights printed as text is real at this scale for \opus{} (the shuffled control removes it) and partly real for \sonnet{}. (2) Naming the dataset behind a 2,202-weight CNN is not something these models do; the LLM stays near a ``say MNIST'' default.
+(3) Writing small networks in one reply works on easy tasks; writing a whole CNN works partially, and feedback adds a directed but modest gain. (4) A small, interpretable, high-level writing target (named words) is where a language model's world knowledge can add measurable accuracy on top of a frozen network, but the gain is dataset-dependent.\\
+\textbf{A unifying view.} The successes involve inputs or outputs with \emph{meaning the model already knows}: 2D coordinates and boundary geometry, CartPole's four named observations, vocabulary words and class names. The failures involve unlabelled pixels, where the answer would require simulating convolutions, or ten anonymous output logits. This is consistent with \cite{goworek2026replicating}, who find reading succeeds through a readable input layer, and is a hypothesis, not a result: we did not vary input meaning in a controlled way.\\
+\textbf{On T5 as verbalizer design.} The T5 result is the use case closest to practice, and also the one most open to the objection that it is prompt/verbalizer engineering done by a language model. We make no claim that weight-space programming is needed for it; the contribution is a measurement of how much a model's lexical knowledge adds over label words with evaluation feedback and no data.
+
+\section{Limitations}\label{sec:limits}
+\begin{itemize}\setlength\itemsep{0pt}
+\item \textbf{Sampling.} One sample per reading prompt; three trials per writing cell. Temperature and effort cannot be set through the CLI, and the effort level of the models was not recorded. No correction for multiple comparisons.
+\item \textbf{Open controls.} (a) Best of four independent zero-shot samples versus four feedback rounds (CNN and T5): not run, so we do not claim feedback beats resampling. (b) \opus{} four-round T5 runs and the third \opus{} DBpedia trial: not completed. (c) A function-preserving neuron-permutation control for 2D reading, to separate reading the function from reading unit order: not implemented. (d) A label-permutation control for the CNN reading task: not implemented. (e) The full prompt-v2 runs on the harder MLP tasks.
+\item \textbf{Scale.} Tiny networks. For T5 only an output layer over named words is written, in a basis we chose; this is close to verbalizer design \cite{hu2022kpt}, and our comparison does not include a tuned verbalizer.
+\item \textbf{Contamination.} The original study's networks, prompts and answers are public; the models may have seen them or the benchmark datasets (AG News, DBpedia classes). Our networks are freshly trained and the A1 questions are phrased differently, but exposure cannot be excluded. Shuffled-weights controls address reading, not knowledge of the datasets in writing tasks.
+\item \textbf{Closed models, drifting names.} Aliases \texttt{sonnet} and \texttt{opus} resolved to the model IDs above in the transcripts we inspected; we cannot verify the model behind each cached reply beyond that.
+\item \textbf{Weak controls.} The noise control is a hill-climber with three steps and its best scale is picked on test accuracy, which favours the control. Test sets for SST-2 are small.
+\item \textbf{Prompt dependence.} Reading prompts name the candidates and ask for a confidence; refusals under prompt v1 show wording can change outcomes, and v1/v2 results are not pooled.
+\end{itemize}
+
+\section{Conclusion}
+With no tools and no gradients, two current Claude models read the decision shape of 2D networks from weight text (and, for \opus{}, only when the weights are unshuffled), fail to identify the training data of a small CNN, write small working networks in one reply, and write
+CNNs that are well above random but far below training. With feedback they improve CNN writing beyond random search, and on a frozen language model they add 0.08 accuracy on DBpedia-14 over label words by writing a sparse, interpretable output layer, but little elsewhere. The study is small and some controls are open; we release everything needed to extend it.
+
+\section*{Reproducibility and release}
+Code (\texttt{wsp/}), networks (\texttt{nets/}, \texttt{nets\_lenet\_e10/}, \texttt{nets\_n20/}), every prompt and raw reply (\texttt{results/*/records.jsonl}), logs (\texttt{logs/}), table and figure generators (\texttt{paper/make\_report.py}, \texttt{paper/make\_annex.py}) and the exact commands (\texttt{commands.md}) are in the repository. Replies are cached, so re-running reproduces the numbers without new model calls.
+[Repository URL and licence to be added at submission.]
+
+\section*{Acknowledgments and AI-assistance statement}
+[To be completed by the authors.] The harness, analysis scripts and a first draft of this text were produced with the assistance of an AI coding assistant (Claude Code); the authors are responsible for the content and should verify every number against the released records.
+
+\begin{thebibliography}{99}\small
+\bibitem{takehi2026sparks} Takehi et al. \emph{Sparks of Weight-Space Programming}. Public report, November 2026. (As cited in the replications below; we did not obtain a preprint identifier.)
+\bibitem{goworek2026replicating} R.~Goworek, A.~Hickey, F.~Nanni, M.~O'Reilly. \emph{Replicating and Extending Weight-Space Programming: Frontier LLMs Compile Programs into Weights and Read Input Layers}. arXiv:2611.21449, 2026.
+\bibitem{ahmed2026reason} N.~S.~Ahmed. \emph{Can an LLM Actually Reason and Program about Neural Network's Weights or is it just memorization on steroids? Exploring ``Weight-Space Programming''}. arXiv:2611.08070, 2026.
+\bibitem{skianis2026icl} K.~Skianis, A.~Likas. \emph{Weight-Space Programming Writes In-Context Learning and Matches Fine-Tuning in Language Models}. arXiv:2611.26841, 2026.
+\bibitem{srivastava2026sparks} L.~Srivastava, H.~Nandwani. \emph{Extinguishing the Sparks of Weight-Space Programming: What Frontier LLMs Actually Do When They Read and Edit Neural Network Weights}. arXiv:2612.07194, 2026.
+\bibitem{hu2022kpt} S.~Hu, N.~Ding, H.~Wang, Z.~Liu, J.~Wang, J.~Li, W.~Wu, M.~Sun. \emph{Knowledgeable Prompt-tuning: Incorporating Knowledge into Prompt Verbalizer for Text Classification}. ACL 2022. arXiv:2108.02035.
+\bibitem{unterthiner2020predicting} T.~Unterthiner, D.~Keysers, S.~Gelly, O.~Bousquet, I.~Tolstikhin. \emph{Predicting Neural Network Accuracy from Weights}. arXiv:2002.11448, 2020.
+\bibitem{schurholt2021hyper} K.~Sch\"urholt, D.~Kostadinov, D.~Borth. \emph{Self-Supervised Representation Learning on Neural Network Weights for Model Characteristic Prediction}. NeurIPS 2021.
+\end{thebibliography}
+
+\appendix
+\section{Harness}\label{app:harness}
+\subsection{Provider call}
+The harness is a Python package (\texttt{wsp/}). All reported results use the \texttt{claude-cli} provider, which executes, per call, in a new empty temporary directory:
+\begin{lstlisting}
+claude -p --output-format json --model {sonnet|opus} --tools "" --strict-mcp-config --setting-sources project
+\end{lstlisting}
+with the prompt on standard input, \texttt{ANTHROPIC\_API\_KEY} and \texttt{ANTHROPIC\_AUTH\_TOKEN} removed from the environment (the subscription login is used), a new process group killed on timeout (default 900\,s, one retry), transient errors retried with back-off, and
+monotonic time for all timeouts (the WSL2 wall clock jumped on the development machine). The JSON result carries \texttt{result}, \texttt{total\_cost\_usd}, \texttt{stop\_reason} and \texttt{safety\_stops}. A call is classed \emph{blocked} if \texttt{safety\_stops}\,$>0$,
+\texttt{stop\_reason}\,$=$\,\texttt{refusal}, or the reply matches the safety-classifier notice; a blocked reply is stored and shown as \texttt{BLOCKED}, never scored (an earlier run in which the CLI continued after a stop produced scores that were discarded). Replies are cached on disk under the SHA-256 of
+(provider, model, base URL, system, prompt, temperature, sample index, token limit, CLI flags). Local, Gemini and OpenAI-compatible providers exist in the code but produced no reported result (a local Qwen3-Coder-30B check on 2D reading was near chance, 25--33\%).
+
+\subsection{Hygiene}
+No web search, code execution, file tools, MCP connectors or memory; a fresh process per prompt; no \texttt{CLAUDE.md} visible. The harness prints a ``notional API-equivalent cost'' per run; the sum over all logged summaries is about \$49, which double-counts cached repeats.
+
+\subsection{Parsing and scoring}
+Reading: the last \texttt{ANSWER:} and \texttt{CONFIDENCE:} lines of the reply; the answer is matched to a class by an ordered alias list (e.g.\ spiral; xor, checker, quadrant; circle, disk, disc, ring, radial; sine, wave). An answer matching no alias is counted wrong and shown as ``unparsed''.
+Writing: the last fenced JSON block is extracted and checked against the required tensor shapes (a missing, mis-shaped or non-numeric block scores nothing and the error is shown in feedback). Evaluation functions: \texttt{wsp/write\_tasks.py} (MLP), \texttt{wsp/write\_lenet.py} (CNN), \texttt{wsp/write\_text.py} (T5).
+Hand-compiled oracles (\texttt{wsp/mock.py}) score XOR 1.00 and CartPole 1.00, checking the scorers.
+
+\subsection{Networks and data}
+2D MLPs: pure-NumPy Adam (lr $10^{-2}$, 3,000 steps), seeds fixed per class and index; nets below a per-task accuracy floor (0.95, spiral 0.85) are retrained. CNNs: PyTorch, Adam lr $2{\times}10^{-3}$, seeded, 3 or 10 epochs. Feedback images: 2,000 training images drawn with a fixed seed. T5 features are computed once with flan-t5-small (CPU) and cached; the feedback, train (8,000) and test texts are fixed by seed.
+
+\subsection{Commands}
+Exact commands, in order, are in \texttt{commands.md}; the ones behind the main tables are, from the repository root:
+\begin{lstlisting}
+python -m wsp.make_nets --suite 2d --n 10 --out nets
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus --nets nets            # Table 1, real
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus --nets nets --shuffle tensor
+python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus --nets nets --hidden-options
+python -m wsp.run_a1 --suite lenet --provider claude-cli --model opus --nets nets_lenet_e10 --view scaled
+python -m wsp.run_a2 --provider claude-cli --model sonnet --rounds 4 --trials 3                      # Table 3
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks lenet_mnist lenet_fashion lenet_kmnist \
+    --rounds 4 --trials 3 --out results/a2_lenet                                                   # Table 4
+python -m wsp.control_tweaks                                                                         # noise control
+python -m wsp.run_a2 --provider claude-cli --model sonnet --tasks text_agnews text_sst2 text_dbpedia \
+    --rounds 4 --trials 3 --out results/a2_text                                                    # Table 5
+python -m paper.make_report && python -m paper.make_annex                                            # tables, figures, annexes
+\end{lstlisting}
+
+\section{Additional results}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{fig6_confusion_2d.pdf}
+\caption{Confusion matrices for 2D reading (rows: true task; columns: answer; ``unparsed'': free-text answer not matching a class, always ``two moons'').}
+\label{fig:conf2d}
+\end{figure}
+
+\begin{table}[h]
+\centering\small
+\caption{Per-trial test accuracy for the T5 output layer (round 1 / best after round 4; keyword control uses the same lists).}
+\begin{tabular}{llccc}
+\toprule
+Dataset & Model & Trial 0 & Trial 1 & Trial 2\\
+\midrule
+AG News & \sonnet & 0.870 / 0.870 & 0.862 / 0.874 & 0.873 / 0.875\\
+SST-2 & \sonnet & 0.875 / 0.883 & 0.874 / 0.878 & 0.873 / 0.878\\
+DBpedia-14 & \sonnet & 0.912 / 0.945 & 0.914 / 0.942 & 0.923 / 0.949\\
+AG News & \opus{} (round 1) & 0.851 & 0.857 & 0.859\\
+SST-2 & \opus{} (round 1) & 0.876 & 0.876 & 0.875\\
+DBpedia-14 & \opus{} (round 1) & 0.925 & 0.921 & failed\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{Cost and volume of selected runs (notional API-equivalent dollars reported by the CLI; cache hits cost nothing, so some rows understate).}
+\begin{tabular}{lr}
+\toprule
+Run & Notional cost\\
+\midrule
+A1 2D, \opus{}, no candidate list, 40 networks & \$6.96\\
+A1 2D, \opus{}, shuffled, 40 networks & \$5.52\\
+A1 CNN, \opus{}, 15 networks & \$1.97\\
+A2 MLP, \sonnet{}, 4 rounds, 3 tasks & \$0.68\\
+A2 MLP, \opus{}, 4 rounds, 3 tasks & \$1.63\\
+A2 T5, \sonnet{}, 4 rounds, 3 tasks (part cached) & \$0.71\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Refusals under prompt version 1}
+Twelve attempts in the sonnet v1 records for the harder MLP tasks are marked blocked (reply R9). The affected tasks were sonnet spiral (3 of 3 trials, round 1) and, in the six-round runs, sonnet round 2 onward on both sine tasks. Opus v1 feedback runs were stopped before any round 2 finished. Prompt v2 changed one line (``Reply with a design summary of at most two sentences\dots''); no v2 call was stopped. We did not run the ablation that would show the wording is the cause.
+
+\section{Prompts}\label{app:prompts}
+Verbatim from the stored records. Long numeric blocks are cut where marked; the stored prompt is complete.
+\input{generated/annex_prompts}
+
+\section{Model replies}\label{app:responses}
+Verbatim from the stored records (non-ASCII characters transliterated; long replies truncated where marked).
+\input{generated/annex_responses}
+
+\end{document}

@@ -56,12 +56,23 @@ TEXT_TASKS = list(DATASETS)
 
 
 # ----------------------------------------------------------------- prompts
-def base_prompt(task: str) -> str:
+def base_prompt(task: str, start=None) -> str:
+    """start=None: write from scratch (Stage A). start=(state, detail): Stage B repair; the prompt shows the damaged output
+    layer and its evaluation. The spec in between is the same text in both cases."""
     d = DATASETS[task]
     example = json.dumps({c: {"bias": 0.0, "words": {"<word>": 1.0}} for c in d["classes"][:2]})
-    return (
+    intro = (
         "You are writing the output layer of a text classifier BY HAND, on top of a frozen small language model "
         "(flan-t5-small). No training, no dataset, no tools: decide which words indicate each class and how strongly.\n\n"
+    ) if start is None else (
+        "You are repairing the output layer of a text classifier BY HAND, on top of a frozen small language model "
+        "(flan-t5-small). No training, no dataset, no tools. The output layer shown under CURRENT OUTPUT LAYER was set up for "
+        "this task and then damaged. Work out what is wrong and write a corrected output layer; you may change anything.\n\n"
+    )
+    current = "" if start is None else (
+        f"CURRENT OUTPUT LAYER (damaged), evaluated by running it: {start[1]}\n```json\n{compact_json(start[0])}\n```\n\n"
+    )
+    return intro + (
         f"TASK: {task}\n{d['about']}\nClasses: {', '.join(d['classes'])}.\n\n"
         f"For every text the small model is asked:\n---\n{d['question']}\n---\n"
         "and gives a probability to every word of its vocabulary as the first word of its answer. For a word w, z(w) is the "
@@ -72,6 +83,7 @@ def base_prompt(task: str) -> str:
         f"For each class write at most {MAX_WORDS} words with their weights (negative weights are allowed) and one bias. "
         "Each word must be a single token of the T5 tokenizer: common English whole words usually are, rare or long words "
         "often are not. Case matters. Words that are not a single token are ignored.\n\n"
+    ) + current + (
         "Reply with a design summary of at most two sentences, then exactly ONE ```json code block with one entry per class, "
         f"for all {len(d['classes'])} classes, in this form:\n{example}"
     )

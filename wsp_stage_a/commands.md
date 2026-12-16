@@ -737,7 +737,7 @@ layer (so test named inputs), and writing must be compared within one session ag
 cd ~/WSProgramming/wsp_stage_a
 export DISABLE_AUTOUPDATER=1          # do NOT let Claude Code update mid-experiment: the version is part of the condition
 claude --version | tee -a logs/session_versions.txt; date -u | tee -a logs/session_versions.txt
-python -m unittest discover -s tests  # expect: OK (16 tests)
+python -m unittest discover -s tests  # expect: OK (18 tests)
 python -m wsp.check_claude --model sonnet
 ```
 
@@ -800,6 +800,13 @@ for f in sorted(glob.glob("results/a1_n2/*/records.jsonl")):
     print(line)
 PY
 ```
+
+**Status 2026-12-15:** sonnet real / C1 / C2 done (62.5% / 70% / 65%, see README). Opus real stopped after 22/40 nets on CLI
+errors (usage limit); rerun the opus lines of the loop unchanged: the 22 answers come from `.wsp_cache_n2_opus` for free.
+
+Caveat for the snippet above: 10 of the 40 rewired 2D nets output a constant (all four scores 0.500), and `max()` then reports
+"xor" for them. Split the C2 nets into constant / clearly another task (≥ 0.70) / nothing clear / still own task, as in the README
+table, before calling an answer "new".
 
 **How to read it.** C1 within ~10 points of real (n=40, CI ±0.14): the reading does not depend on unit order. C2: on the nets whose
 task changed, count "original" vs "new" answers. Mostly "original" = fingerprint reading; mostly "new" = the model follows the
@@ -889,16 +896,128 @@ Compare with: gradient-trained head 0.982 / 0.903; the non-LLM search at 300 eva
 
 ---
 
-## N6 (needs code): Stage B, repair vs write from scratch
+## N6: Stage B, repair vs write from scratch (code added 2026-12-16, not run yet)
 
-The tractor study (arXiv 2611.21958) found writing from zero beat repairing a mis-tuned net, on one session per model. Planned design:
-* LeNet: start from a trained `nets_lenet_e10` net with a known fault (conv2 channel zeroed; or fc rows of two classes swapped;
-  or all weights scaled x0.3). Prompt = the current weights + the fault-free spec + feedback rounds, as in A2. Condition B = the
-  same budget writing from zero (the existing `lenet_*` tasks). 3+ trials each, one session.
-* T5 head: start from the label-word head with two classes' words swapped; compare with writing from zero.
-* Code needed: a `start_state` option in `wsp/write_lenet.py` / `wsp/write_text.py` that prints the current weights in the
-  prompt, plus `repair_*` task names in `wsp/run_a2.py`. Baselines: the same noise-tweak control and the text search control, both
-  started from the faulty state.
+The tractor study (arXiv 2611.21958) found writing from zero beat repairing a mis-tuned net, on one session per model. Here the
+programmer gets either the Stage A spec alone (**scratch**, the unchanged `lenet_*` / `text_*` prompt) or the same spec plus a
+**damaged trained network** with its feedback score (**repair**), and the same number of evaluated attempts (`--rounds`).
+
+Code: `wsp/repair.py` (faults and repair tasks `repair_<fault>_<task>`), `wsp/run_b.py` (runner), `wsp/control_repair.py`
+(non-LLM search from the same damaged start). Scoring, parsing and feedback are the Stage A code, so numbers are comparable.
+
+Faults (the prompt never names them; start = `nets_lenet_e10` net 0, rounded to 2 decimals; test accuracy, mnist / fashion / kmnist):
+
+| Fault | What is done | Start | Undamaged |
+|---|---|---|---|
+| `conv2zero` | the conv2 channel that hurts most is zeroed (weights + bias) | 0.900 / 0.705 / 0.670 | 0.983 / 0.850 / 0.850 |
+| `fcswap` | fc rows and biases of classes 3 and 5 swapped (feedback shows recall 0 for both) | 0.798 / 0.670 / 0.680 | same |
+| `noise` | every tensor + N(0, (1.0 x its sd)^2), seeded: the "mis-tuned" net, closest to the tractor case | 0.460 / 0.237 / 0.199 | same |
+| `scale` (optional) | every tensor x 0.1 | 0.516 / 0.223 / 0.208 | same |
+| `swap` (text) | two classes' label words swapped: agnews Business/Technology, sst2 negative/positive, dbpedia Album/Film | 0.513 / 0.116 / 0.729 (agnews / sst2 / dbpedia) | 0.853 / 0.884 / 0.867 |
+
+Design points:
+* Conditions are **interleaved**: trial t of scratch and of every fault run before trial t+1, so a session drift hits all alike.
+* `run_b` uses its own cache (`.wsp_cache_b`), so scratch trials are **new same-session samples**, not replays of the Stage A runs.
+  Rerunning the same command resumes from that cache for free.
+* Not equal in one respect: the repair prompt shows one evaluation of the damaged net (its feedback score); scratch has none.
+* Prompt size: a LeNet repair prompt is ~12k tokens; from round 2 on it holds the damaged net *and* the best attempt (~24k).
+* The text `swap` fault is a sanity check (the swapped words are visible); LeNet is the real test.
+
+**B1. Free checks (no Claude calls).** The mock replies with the undamaged net / label words, so every repair condition must print
+its undamaged score (mnist 0.983, agnews 0.853, ...) and every start must be below it:
+
+```bash
+cd ~/WSProgramming/wsp_stage_a
+export DISABLE_AUTOUPDATER=1
+python -m unittest discover -s tests            # expect: OK (18 tests)
+python -m wsp.run_b --provider mock --datasets lenet_mnist lenet_fashion lenet_kmnist text_agnews text_sst2 text_dbpedia \
+  --faults conv2zero fcswap scale noise swap --rounds 2 --trials 1 --cache-dir .wsp_cache_b_mock --out results/b_mock
+python -m wsp.control_repair | tee logs/b_control_repair.txt     # ES / word search from each damaged start, ~15-25 min CPU
+```
+
+`control_repair` prints test accuracy after 4, 25, 100, 1000 evaluations (LeNet, 3 noise scales, 10 seeds) and 4, 25, 100, 300
+(text, 5 seeds). The 4-evaluation column is the equal-budget baseline for `--rounds 4`. Quick look: on mnist, ES gets `noise`
+from 0.460 to ~0.59 at 100 evaluations and does nothing for `fcswap` (0.798 -> ~0.80): blind search cannot swap two rows.
+
+**B2. Pilot (sonnet, 4 calls).** Continue only if it prints accuracies, not `ERROR` or `BLOCKED`. Its replies stay in
+`.wsp_cache_b_sonnet` and are reused by B3 (trial 0, rounds 1-2):
+
+```bash
+claude --version | tee -a logs/session_versions.txt; date -u | tee -a logs/session_versions.txt
+python -m wsp.check_claude --model sonnet
+python -m wsp.run_b --provider claude-cli --model sonnet --datasets lenet_mnist --faults fcswap --rounds 2 --trials 1 \
+  --claude-timeout 1800 --cache-dir .wsp_cache_b_sonnet --out results/b 2>&1 | tee logs/b_sonnet_pilot.txt
+```
+
+**B3. LeNet, sonnet, one session.** Calls = datasets x (1 + faults) x trials x rounds. mnist alone is 4 x 3 x 4 = 48 calls; all three
+datasets are 144 (for scale: 27 zero-shot LeNet calls cost $2.72 notional on 2026-12-15, and feedback prompts are longer). Start
+with mnist; add fashion and kmnist in the same session if the budget allows (a later command reuses the cache, so nothing is lost):
+
+```bash
+python -m wsp.run_b --provider claude-cli --model sonnet --datasets lenet_mnist --faults conv2zero fcswap noise \
+  --rounds 4 --trials 3 --claude-timeout 1800 --cache-dir .wsp_cache_b_sonnet --out results/b 2>&1 | tee logs/b_lenet_sonnet_mnist.txt
+python -m wsp.run_b --provider claude-cli --model sonnet --datasets lenet_mnist lenet_fashion lenet_kmnist --faults conv2zero fcswap noise \
+  --rounds 4 --trials 3 --claude-timeout 1800 --cache-dir .wsp_cache_b_sonnet --out results/b 2>&1 | tee logs/b_lenet_sonnet.txt
+```
+
+**B4. Text, sonnet (cheap: short prompts).** 3 datasets x 2 conditions x 3 trials x 4 rounds = 72 calls:
+
+```bash
+python -m wsp.run_b --provider claude-cli --model sonnet --datasets text_agnews text_sst2 text_dbpedia --faults swap \
+  --rounds 4 --trials 3 --cache-dir .wsp_cache_b_sonnet --out results/b 2>&1 | tee logs/b_text_sonnet.txt
+```
+
+**B5 (optional). Opus**, same commands with `--model opus --cache-dir .wsp_cache_b_opus` and `opus` in the log names. Opus LeNet
+calls take 3-7 minutes each, so mnist alone (48 calls) is several hours.
+
+**Collect** (every finished run, per model and condition; "copied" = attempts whose test score equals the damaged start, i.e.
+probably handed back unchanged):
+
+```bash
+grep -h -A30 "Stage B summary" logs/b_*.txt
+python - <<'PY'
+import glob, json, numpy as np
+R = {}
+for f in glob.glob("results/b/*/records.jsonl"):
+    model = f.split("/")[2].split("_")[1]
+    for r in map(json.loads, open(f)):
+        R[(model, r["task"], r["trial"], r["round"])] = r  # later runs overwrite (same cache, same reply)
+starts = {}
+for f in glob.glob("results/b/*/summary.json"):
+    for t, s in json.load(open(f))["tasks"].items():
+        if "start" in s:
+            starts[t] = s["start"]
+for model in sorted({k[0] for k in R}):
+    for task in sorted({k[1] for k in R if k[0] == model}, key=lambda t: (t.split("_")[-1], t)):
+        trials = sorted({k[2] for k in R if k[:2] == (model, task)})
+        finals, copied, n = [], 0, 0
+        for t in trials:
+            rs = [R[(model, task, t, k)] for k in range(1, 5) if (model, task, t, k) in R]
+            ok = [r for r in rs if r["status"] == "ok"]
+            if len(rs) == 4 and ok:
+                finals.append(max(ok, key=lambda r: r["score"])["test_score"])
+            s = starts.get(task)
+            n += len(ok)
+            copied += sum(s is not None and abs(r["test_score"] - s["test"]) < 1e-9 for r in ok)
+        st = starts.get(task)
+        print(f"{model:7s} {task:30s} trials {len(finals)}  best after 4 rounds {np.mean(finals) if finals else float('nan'):.3f} "
+              f"{[round(x, 3) for x in finals]}" + (f"  start {st['test']:.3f}  undamaged {st['clean_test']:.3f}  copied {copied}/{n}" if st else ""))
+PY
+```
+
+**How to read it** (per dataset, 3 trials each: a direction, not a significance test):
+1. **Repair vs scratch.** For `conv2zero` / `fcswap` the start alone is above what scratch reached in Stage A (0.66 / 0.41 / 0.24
+   for sonnet), so "repair beats scratch" is expected and is not the finding. The tractor-like comparison is `noise`, whose start
+   (0.46 / 0.24 / 0.20) is near scratch level: does repairing it beat writing from zero?
+2. **Does repair help at all?** Compare the final with the start. A final equal to the start with many "copied" attempts means the
+   model handed the net back unchanged (OpenWSP saw this in weak agents). "below start" > 0 in the `run_b` summary means every
+   attempt in that trial made the net worse.
+3. **Against blind search** from the same start (`logs/b_control_repair.txt`): LLM repair after 4 rounds should beat ES at 4
+   evaluations to count as directed, and the 1000-evaluation column says how much a cheap search gets.
+4. **`fcswap` is the diagnostic case**: the feedback shows recall 0 for classes 3 and 5, and the fix is to swap two rows back
+   (undamaged 0.983 on mnist). Blind search cannot do it. Read the design summaries: did the model name the swap?
+5. `conv2zero`: a full fix needs the 100 lost conv2 weights back, which cannot be inferred; partial recovery through the other
+   channels or fc is the realistic outcome. Ceiling = undamaged accuracy.
 
 ---
 

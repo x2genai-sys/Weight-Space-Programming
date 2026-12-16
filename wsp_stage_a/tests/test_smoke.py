@@ -183,6 +183,42 @@ class T(unittest.TestCase):
             self.assertEqual(llm2.calls, 0)
             self.assertEqual(recs2[0]["provenance"]["model_ids"], ["claude-test-1"])
 
+    def test_stage_b_prompts_and_text_fault(self):  # scratch prompts unchanged; repair prompts carry the damaged state
+        from wsp import repair
+        from wsp.run_b import conditions
+        for t in lenet.LENET_TASKS:
+            self.assertEqual(lenet.base_prompt(t), lenet.base_prompt(t, None))
+            self.assertNotIn("CURRENT", lenet.base_prompt(t))
+        st = lenet.init_state(np.random.default_rng(0))
+        p = lenet.base_prompt("lenet_mnist", start=(st, "accuracy 0.5"))
+        self.assertIn("repairing", p)
+        self.assertIn("accuracy 0.5", p)
+        back, err = lenet.parse(p[p.index("CURRENT WEIGHTS"):])  # the shown weights parse back to the damaged state
+        self.assertIsNone(err)
+        np.testing.assert_allclose(back["fc.weight"], np.round(st["fc.weight"], 2))
+        damaged, info = repair.damage("text_agnews", "swap", 0)
+        self.assertEqual(damaged["Business"]["words"], {"Technology": 1.0})
+        self.assertEqual(info["classes"], ["Business", "Technology"])
+        self.assertIn("CURRENT OUTPUT LAYER", text.base_prompt("text_agnews", start=(damaged, "d")))
+        self.assertEqual(text.parse("text_agnews", text.base_prompt("text_agnews", start=(damaged, "d")))[0], damaged)
+        conds = conditions(["lenet_mnist", "text_sst2"], ["fcswap", "swap"])
+        self.assertEqual([c for _, c, _ in conds],
+                         ["lenet_mnist", "repair_fcswap_lenet_mnist", "text_sst2", "repair_swap_text_sst2"])
+        self.assertTrue(all(c in repair.REPAIR_TASKS for _, c, f in conds if f))
+
+    @unittest.skipUnless(lenet.reference_files("lenet_mnist"), "needs nets_lenet_e10")
+    def test_stage_b_lenet_faults(self):  # weight-only faults, no image data needed
+        from wsp import repair
+        clean = repair.clean_state("lenet_mnist", 0)
+        sw, _ = repair.damage("lenet_mnist", "fcswap", 0)
+        np.testing.assert_array_equal(sw["fc.weight"][[3, 5]], clean["fc.weight"][[5, 3]])
+        np.testing.assert_array_equal(sw["conv1.weight"], clean["conv1.weight"])
+        sc, _ = repair.damage("lenet_mnist", "scale", 0)
+        np.testing.assert_allclose(sc["fc.bias"], np.round(clean["fc.bias"] * 0.1, 2))
+        n1, n2 = repair.damage("lenet_mnist", "noise", 0)[0], repair.damage("lenet_mnist", "noise", 0)[0]
+        np.testing.assert_array_equal(n1["conv2.weight"], n2["conv2.weight"])  # seeded
+        self.assertFalse(np.allclose(n1["conv2.weight"], clean["conv2.weight"]))
+
 
 if __name__ == "__main__":
     unittest.main()

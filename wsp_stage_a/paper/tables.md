@@ -1,6 +1,6 @@
 # Result tables
 
-Generated 2026-12-15 11:20 by `python -m paper.make_report`. Do not edit by hand.
+Generated 2026-12-15 12:11 by `python -m paper.make_report`. Do not edit by hand.
 
 ## A1 read: 2D networks (chance 0.25)
 

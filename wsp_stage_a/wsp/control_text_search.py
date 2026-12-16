@@ -59,10 +59,11 @@ def propose(state, pool, rng):
     return s
 
 
-def search(task, pool, budget, seed):
-    """Returns {budget: test accuracy of the best state after that many evaluations}. The start state counts as evaluation 1."""
+def search(task, pool, budget, seed, start=None, budgets=BUDGETS):
+    """Returns {budget: test accuracy of the best state after that many evaluations}. The start state counts as evaluation 1.
+    start: default the label-word head; Stage B passes a damaged head (wsp/control_repair.py)."""
     rng = np.random.default_rng(seed)
-    cur = T.label_word_state(task)
+    cur = copy.deepcopy(start) if start is not None else T.label_word_state(task)
     cur_fb = T.accuracy(task, cur, "feedback")
     best, best_fb, out = cur, cur_fb, {}
     for n in range(1, budget + 1):
@@ -73,7 +74,7 @@ def search(task, pool, budget, seed):
                 cur, cur_fb = cand, fb
                 if fb > best_fb:
                     best, best_fb = cand, fb
-        if n in BUDGETS:
+        if n in budgets:
             out[n] = T.accuracy(task, best, "test")
     return out
 

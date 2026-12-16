@@ -36,11 +36,22 @@ _TASK_TEXT = {
 }
 
 
-def base_prompt(task: str) -> str:
+def base_prompt(task: str, start=None) -> str:
+    """start=None: write from scratch (Stage A). start=(state, detail): Stage B repair; the prompt shows the damaged network's
+    weights and its evaluation. The spec in between is the same text in both cases."""
     skeleton = "{" + ", ".join(f'"{k}": <nested list, shape {list(v)}>' for k, v in WRITTEN_SHAPES.items()) + "}"
-    return (
+    intro = (
         "You are writing the weights of a small convolutional network BY HAND. No training, no dataset, no tools: "
         "decide what each filter and each class should respond to and write the numbers.\n\n"
+    ) if start is None else (
+        "You are repairing the weights of a small convolutional network BY HAND. No training, no dataset, no tools. The network "
+        "shown under CURRENT WEIGHTS was trained for this task and then damaged. Work out what is wrong and write a corrected "
+        "weight set; you may change any number.\n\n"
+    )
+    current = "" if start is None else (
+        f"CURRENT WEIGHTS (the damaged network), evaluated by running it: {start[1]}\n```json\n{compact_json(start[0])}\n```\n\n"
+    )
+    return intro + (
         f"TASK: {task}\nClassify 28x28 grayscale images (pixel values in [0, 1], bright object on a black background) from "
         f"{_TASK_TEXT[LENET_TASKS[task]]} The prediction is the argmax of 10 logits. Chance is 10%; a good partial score counts.\n\n"
         "Architecture:\n"
@@ -55,6 +66,7 @@ def base_prompt(task: str) -> str:
         "  conv2.bias: shape (8,)\n"
         "  fc.weight: shape (10, 8, 16) = [class][conv2 channel][position]; position = 4*row + column on the 4x4 feature map\n"
         "  fc.bias: shape (10,)\n\n"
+    ) + current + (
         "Reply with a design summary of at most two sentences, then exactly ONE ```json code block of the form\n"
         f"{skeleton}\n"
         "with every tensor fully written out as numbers (no ellipses, no code). Use at most 2 decimals."

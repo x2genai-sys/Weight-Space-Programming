@@ -97,7 +97,7 @@ For multi-round A2 (`--rounds > 1`) each re-run advances every trial by one roun
 * The paper's networks, prompts and answer keys are public (CC BY 4.0), so newer models may have seen them. Prefer
   your own freshly trained nets, and keep the shuffled-weights control in mind (Turing Institute note).
 
-## Status and next steps (Claude only, as of 2026-12-15; results frozen at git tag `stage-a-freeze-2026-12-15`)
+## Status and next steps (Claude only, as of 2026-12-15, evening; results up to the N1 checks frozen at git tag `stage-a-freeze-2026-12-15`)
 
 Scope for now: Claude models via `claude-cli` (sonnet, opus). Gemini and local Qwen were only used for early plumbing
 checks (Qwen3-Coder-30B: A1 near chance at 25-33%; see `results/analysis/circle2d_experiment_summary.md` for its A2 circle runs).
@@ -147,6 +147,41 @@ Per class (xor / circle / spiral / sine, of 10):
   two interleaved crescents, so this is a plausible wrong answer, not noise. Sine goes from 8-10/10 with options shown to 0-1/10
   without, i.e. sine was only found by elimination. If "two moons" is counted as a sine-class near-miss, hidden accuracy would be
   roughly 75% / 77%, but we report the strict numbers.
+
+### A1 read, 2D: C1 and C2 controls (step N2, run 2026-12-15; sonnet complete, opus partial)
+
+All conditions in one session with a fresh cache (`.wsp_cache_n2_<model>`), CLI 2.1.347; every sonnet record shows
+`claude-sonnet-5-5`. `results/a1_n2`, `logs/a1n2_2d_*.txt`. Candidates shown, chance 25%, n=40.
+
+| sonnet, 2026-12-15 | Accuracy (95% CI) | xor / circle / spiral / sine (of 10) | Cost |
+|---|---:|---|---:|
+| real weights | 62.5% (25/40, 0.47-0.76) | 5 / 10 / 0 / 10 | $1.20 |
+| C1, hidden units permuted (same function) | 70.0% (28/40, 0.55-0.82) | 5 / 10 / 5 / 8 | $1.20 |
+| C2, readout columns permuted (different function), vs original label | 65.0% (26/40, 0.50-0.78) | 6 / 9 / 4 / 7 | $1.18 |
+
+What the C2 nets compute (balanced accuracy of each rewired net against all four tasks, the `computes` field): the original
+task drops to 0.46 on average (chance level). Only 7 nets still compute their own task best, 10 output a constant, 4 clearly compute
+another task (≥ 0.70), and 19 compute nothing clear.
+
+| C2 nets by what they now compute | n | sonnet names the original task | sonnet names the new task |
+|---|---:|---:|---:|
+| constant output (computes nothing) | 10 | 5 | - |
+| clearly another task (≥ 0.70) | 4 | 1 | 2 |
+| nothing clear (best < 0.70) | 19 | 15 | 3 |
+| still their own task | 7 | 5 | - |
+
+* **C1 does not hurt** (70% vs 62.5%, inside the CI): sonnet's reading does not depend on the printed order of hidden units.
+* **C2 does not change sonnet's answers.** The rewired nets no longer do their task, yet sonnet names the original task as often as
+  on intact nets (65% vs 62.5%), including 5 of the 10 nets whose output is now constant. So sonnet does **not** follow the function
+  the network computes. It reads something C2 leaves intact: the first two layers (the hidden features of the input), plus the
+  per-tensor value statistics. This matches Goworek et al.: reading weights is mostly reading the input layer.
+* Sonnet on intact weights is lower than in the 2026-12-08 session (62.5% vs 77.5%, CIs overlap). Spiral went from 5/10 to 0/10
+  (7 of 10 called circle). This could be noise or the same session drift seen on LeNet; it is why all three conditions were
+  rerun together.
+* **Opus (partial)**: the real-weights run stopped after 22 of 40 nets on CLI errors (`claude exited 1`, most likely the usage
+  limit; no `records.jsonl` is written for an unfinished A1 run). From the log: 20/22 right (circle 10/10, sine 10/10, spiral 0/2;
+  xor not reached). The 22 replies are cached in `.wsp_cache_n2_opus`, so rerunning the same command resumes for free.
+* The decisive comparison is opus under C2, because opus fell to chance on the tensor shuffle (it needs structure). Still to run.
 
 ### A1 read, LeNet suite (chance 33%, n=15: 5 nets per dataset)
 
@@ -435,13 +470,15 @@ What this means for this repo:
 
 ### Not done yet
 1. **Label-permutation control** for LeNet (Ahmed). Low priority now: LeNet naming is closed as a negative result.
-2. **Stage B** (repair): no runner yet. Planned as N6 below (LeNet and text repair vs write).
+2. **Stage B** (repair): code added 2026-12-16 (`wsp/repair.py`, `wsp/run_b.py`, `wsp/control_repair.py`), not run yet. Commands: N6 in `commands.md`.
 3. **A1 read on a small language model**: not implemented.
 4. **Opus effort setting**: not wired in (try via `--claude-args` once your CLI has an effort flag; check `claude --help`).
 
 ### Next experiments (in order; exact commands in `commands.md`, section "Next experiments after the 2026-12-15 results")
 * **N1, free (done 2026-12-15).** No-LLM readers and the T5 search control (above).
-* **N2. A1 2D, C1 and C2 controls** (sonnet and opus, 40 nets each; `--shuffle neuron`, `--shuffle readout`). Prediction if the model
+* **N2. A1 2D, C1 and C2 controls** (sonnet and opus, 40 nets each; `--shuffle neuron`, `--shuffle readout`). **Sonnet done
+  (2026-12-15, results above): C1 70%, C2 65% vs real 62.5%, so its answers do not follow the rewired function. Opus: real
+  weights 22/40 done (cached), C1 and C2 still to run.** Prediction if the model
   reads function: C1 ≈ real-weights accuracy; under C2 the answer follows the `computes` field (what the rewired net now does), not
   the original label. If C2 accuracy against the original label stays near real-weights accuracy, the model reads fingerprints.
   E1 holds (value-stats 40/40). E2 holds: only 8/40 rewired 2D nets still compute their own task best.
@@ -452,7 +489,7 @@ What this means for this repo:
   zero-shot samples, run back to back. This replaces the confounded comparison above.
 * **N5. Text, longer feedback** (dbpedia and agnews to 8 rounds, both models; rounds 1-4 come from the cache). Does DBpedia keep
   closing the gap to 0.982, and does the 300-evaluation search ever catch up?
-* **N6 (needs code). Stage B, repair vs write from scratch** on the same budget: give Claude a damaged trained LeNet (one conv2
+* **N6 (code ready 2026-12-16, not run). Stage B, repair vs write from scratch** on the same budget: give Claude a damaged trained LeNet (one conv2
   channel zeroed / two fc rows swapped) or a T5 head with two classes' words swapped, and compare with writing from zero
   (tractor paper). Multiple trials per condition, in one session.
 * **N7 (optional).** More 2D seeds (nets_n20 exists) only if a C1/C2 difference is within noise.

@@ -16,6 +16,7 @@ import time
 
 import numpy as np
 
+from . import repair
 from . import write_lenet as lenet
 from . import write_text as text_tasks
 from .llm import MANUAL_HELP, Blocked, PendingManual, add_llm_args, make_llm
@@ -27,7 +28,9 @@ from .write_tasks import PROMPT_VERSION, TASKS, base_prompt, compact_json, evalu
 
 
 def held_out_module(task):
-    """The module of a task with separate feedback and test data (LeNet, text), else None (2D and CartPole)."""
+    """The module of a task with separate feedback and test data (LeNet, text, Stage B repair), else None (2D and CartPole)."""
+    if task in repair.REPAIR_TASKS:
+        return repair.adapter(task)
     if task in lenet.LENET_TASKS:
         return lenet
     return text_tasks if task in text_tasks.TEXT_TASKS else None
@@ -40,6 +43,8 @@ def score_attempt(task, text):
         state, err = lenet.parse(text)
     elif mod is text_tasks:
         state, err = text_tasks.parse(task, text)
+    elif mod is not None:  # Stage B repair: parsed as the underlying task
+        state, err = mod.parse(text)
     else:
         state, err = parse_written_weights(text, spec(task))
     if state is None:

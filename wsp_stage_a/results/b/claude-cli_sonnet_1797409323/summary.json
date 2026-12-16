@@ -1,0 +1,59 @@
+{
+ "stage": "B",
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "rounds": 2,
+ "trials": 1,
+ "first_trial": 0,
+ "source_net": 0,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "lenet_mnist": {
+   "mean_best_by_round": [
+    0.24279999732971191,
+    0.5313000082969666
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.5313000082969666
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0
+  },
+  "repair_fcswap_lenet_mnist": {
+   "mean_best_by_round": [
+    0.982699990272522,
+    0.982699990272522
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.982699990272522
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.7860000133514404,
+    "test": 0.79830002784729,
+    "clean_feedback": 0.9829999804496765,
+    "clean_test": 0.982699990272522,
+    "source": 0,
+    "fault": "fcswap",
+    "classes": [
+     3,
+     5
+    ]
+   },
+   "per_trial_gain": [
+    0.18439996242523193
+   ],
+   "trials_below_start": 0
+  }
+ }
+}

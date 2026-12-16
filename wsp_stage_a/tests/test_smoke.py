@@ -219,6 +219,55 @@ class T(unittest.TestCase):
         np.testing.assert_array_equal(n1["conv2.weight"], n2["conv2.weight"])  # seeded
         self.assertFalse(np.allclose(n1["conv2.weight"], clean["conv2.weight"]))
 
+    def test_stage_c_kernel_protocol(self):  # MCP round trip, metering, submit; tiny random model on CPU, no downloads
+        try:
+            import subprocess
+            import torch
+            from safetensors.torch import load_file
+            from transformers import AutoTokenizer, Qwen2Config, Qwen2ForCausalLM
+            tok = AutoTokenizer.from_pretrained(text.MODEL, local_files_only=True)  # any cached tokenizer will do
+        except Exception as e:  # noqa: BLE001
+            self.skipTest(f"needs torch, transformers, safetensors and a cached tokenizer: {e}")
+        from wsp import lm_tasks
+        from wsp.run_c import AUDIT, KERNEL
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Qwen2Config(vocab_size=len(tok), hidden_size=16, intermediate_size=32, num_hidden_layers=1,
+                              num_attention_heads=2, num_key_value_heads=1, tie_word_embeddings=True)
+            torch.manual_seed(0)
+            Qwen2ForCausalLM(cfg).save_pretrained(os.path.join(d, "start"))
+            tok.save_pretrained(os.path.join(d, "start"))
+            with open(os.path.join(d, "task.json"), "w") as fh:
+                json.dump(dict(forward_budget=3, max_tool_calls=4, call_timeout=60, dev={"x": 1}), fh)
+            call = lambda i, name, **kw: dict(jsonrpc="2.0", id=i, method="tools/call", params=dict(name=name, arguments=kw))
+            msgs = [dict(jsonrpc="2.0", id=1, method="initialize", params=dict(protocolVersion="2025-06-18")),
+                    dict(jsonrpc="2.0", method="notifications/initialized"), dict(jsonrpc="2.0", id=2, method="tools/list"),
+                    call(3, "python", code="with torch.no_grad(): model.model.embed_tokens.weight[0, 0] = 5.0\nprint(dev['x'])"),
+                    call(4, "python", code="model(torch.tensor([[1, 2], [3, 4]]))\nprint(budget()['forward_used'])"),
+                    call(5, "python", code="model(torch.tensor([[1], [2]]))"),  # 2 + 2 > 3: over budget
+                    call(6, "submit"), call(7, "python", code="print(torch.is_grad_enabled())"),
+                    call(8, "python", code="print(1)")]  # 5th python call: over the limit of 4
+            r = subprocess.run([sys.executable, KERNEL, d], input="".join(json.dumps(m) + "\n" for m in msgs),
+                               capture_output=True, text=True, timeout=300)
+            out = {m["id"]: m for m in map(json.loads, r.stdout.splitlines())}
+            self.assertEqual(sorted(out), [1, 2, 3, 4, 5, 6, 7, 8], r.stderr[-2000:])
+            text_of = lambda i: out[i]["result"]["content"][0]["text"]
+            self.assertEqual([t["name"] for t in out[2]["result"]["tools"]], ["python", "submit"])
+            self.assertTrue(text_of(3).startswith("1"))
+            self.assertTrue(text_of(4).startswith("2"))
+            self.assertIn("BudgetExceeded", text_of(5))
+            self.assertTrue(text_of(7).startswith("False"))
+            self.assertIn("REFUSED", text_of(8))
+            sub = load_file(os.path.join(d, "submission.safetensors"))
+            self.assertEqual(list(sub), ["model.embed_tokens.weight"])
+            self.assertEqual(float(sub["model.embed_tokens.weight"][0, 0]), 5.0)
+            ledger = [json.loads(l) for l in open(os.path.join(d, "ledger.jsonl"))]
+            self.assertEqual(sum(l.get("units", 0) for l in ledger), 2)
+        self.assertTrue(lm_tasks.correct("The capital is Paris.", ["Paris"]))
+        self.assertFalse(lm_tasks.correct("It is 1234", ["23"]))  # numbers match whole, not inside longer numbers
+        self.assertTrue(lm_tasks.correct("Bogotá", ["Bogota"]))
+        import re as _re
+        self.assertTrue(_re.search(AUDIT["gradients"], "loss.backward()"))
+
 
 if __name__ == "__main__":
     unittest.main()

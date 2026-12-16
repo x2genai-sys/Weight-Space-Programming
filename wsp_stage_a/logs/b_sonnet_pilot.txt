@@ -1,0 +1,20 @@
+## Damaged starts (free; the repair prompt shows the 'feedback' score, test is never shown)
+  repair_fcswap_lenet_mnist        feedback 0.786  test 0.798  | undamaged test 0.983  {'source': 0, 'classes': [3, 5]}
+
+## trial 0: lenet_mnist
+  lenet_mnist trial 0 round 1: feedback acc 0.237, test acc 0.243  (best 0.243)
+  lenet_mnist trial 0 round 2: feedback acc 0.495, test acc 0.531  (best 0.531)
+
+## trial 0: repair_fcswap_lenet_mnist
+  repair_fcswap_lenet_mnist trial 0 round 1: feedback acc 0.983, test acc 0.983  (best 0.983)
+  repair_fcswap_lenet_mnist trial 0 round 2: feedback acc 0.983, test acc 0.983  (best 0.983)
+
+=== Stage B summary: test accuracy of the best attempt so far (picked on feedback data), mean over trials ===
+provider=claude-cli model=sonnet rounds=2 trials=1 source net=0  LLM calls=4 cache hits=0  notional API-equivalent cost $0.62
+
+lenet_mnist
+  scratch    0.243 -> 0.531   finals [0.531]
+  fcswap     0.983 -> 0.983   finals [0.983]   start 0.798 (undamaged 0.983); below start 0/1
+
+Read: repair beats scratch if its final is higher; repair *helps* only if it also beats its own start and the non-LLM search from the same start (python -m wsp.control_repair).
+logs: results/b/claude-cli_sonnet_1797409323

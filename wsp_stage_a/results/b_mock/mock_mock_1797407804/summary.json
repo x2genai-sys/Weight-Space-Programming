@@ -1,0 +1,544 @@
+{
+ "stage": "B",
+ "provider": "mock",
+ "model": "mock",
+ "rounds": 2,
+ "trials": 1,
+ "first_trial": 0,
+ "source_net": 0,
+ "prompt_version": 2,
+ "complete": true,
+ "tasks": {
+  "lenet_mnist": {
+   "mean_best_by_round": [
+    0.9830999970436096,
+    0.9830999970436096
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.9830999970436096
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0
+  },
+  "repair_conv2zero_lenet_mnist": {
+   "mean_best_by_round": [
+    0.9830999970436096,
+    0.9830999970436096
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.9830999970436096
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.8980000019073486,
+    "test": 0.9002000093460083,
+    "clean_feedback": 0.9829999804496765,
+    "clean_test": 0.982699990272522,
+    "source": 0,
+    "fault": "conv2zero",
+    "channel": 6
+   },
+   "per_trial_gain": [
+    0.08289998769760132
+   ],
+   "trials_below_start": 0
+  },
+  "repair_fcswap_lenet_mnist": {
+   "mean_best_by_round": [
+    0.9830999970436096,
+    0.9830999970436096
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.9830999970436096
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.7860000133514404,
+    "test": 0.79830002784729,
+    "clean_feedback": 0.9829999804496765,
+    "clean_test": 0.982699990272522,
+    "source": 0,
+    "fault": "fcswap",
+    "classes": [
+     3,
+     5
+    ]
+   },
+   "per_trial_gain": [
+    0.18479996919631958
+   ],
+   "trials_below_start": 0
+  },
+  "repair_scale_lenet_mnist": {
+   "mean_best_by_round": [
+    0.9830999970436096,
+    0.9830999970436096
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.9830999970436096
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.5019999742507935,
+    "test": 0.515999972820282,
+    "clean_feedback": 0.9829999804496765,
+    "clean_test": 0.982699990272522,
+    "source": 0,
+    "fault": "scale",
+    "factor": 0.1
+   },
+   "per_trial_gain": [
+    0.46710002422332764
+   ],
+   "trials_below_start": 0
+  },
+  "repair_noise_lenet_mnist": {
+   "mean_best_by_round": [
+    0.9830999970436096,
+    0.9830999970436096
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.9830999970436096
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.4429999887943268,
+    "test": 0.4603999853134155,
+    "clean_feedback": 0.9829999804496765,
+    "clean_test": 0.982699990272522,
+    "source": 0,
+    "fault": "noise",
+    "sd_factor": 1.0,
+    "seed": 0
+   },
+   "per_trial_gain": [
+    0.5227000117301941
+   ],
+   "trials_below_start": 0
+  },
+  "lenet_fashion": {
+   "mean_best_by_round": [
+    0.8511999845504761,
+    0.8511999845504761
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8511999845504761
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0
+  },
+  "repair_conv2zero_lenet_fashion": {
+   "mean_best_by_round": [
+    0.8511999845504761,
+    0.8511999845504761
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8511999845504761
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.7074999809265137,
+    "test": 0.7049999833106995,
+    "clean_feedback": 0.8740000128746033,
+    "clean_test": 0.8503999710083008,
+    "source": 0,
+    "fault": "conv2zero",
+    "channel": 1
+   },
+   "per_trial_gain": [
+    0.1462000012397766
+   ],
+   "trials_below_start": 0
+  },
+  "repair_fcswap_lenet_fashion": {
+   "mean_best_by_round": [
+    0.8511999845504761,
+    0.8511999845504761
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8511999845504761
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.690500020980835,
+    "test": 0.669700026512146,
+    "clean_feedback": 0.8740000128746033,
+    "clean_test": 0.8503999710083008,
+    "source": 0,
+    "fault": "fcswap",
+    "classes": [
+     3,
+     5
+    ]
+   },
+   "per_trial_gain": [
+    0.18149995803833008
+   ],
+   "trials_below_start": 0
+  },
+  "repair_scale_lenet_fashion": {
+   "mean_best_by_round": [
+    0.8511999845504761,
+    0.8511999845504761
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8511999845504761
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.2224999964237213,
+    "test": 0.22259999811649323,
+    "clean_feedback": 0.8740000128746033,
+    "clean_test": 0.8503999710083008,
+    "source": 0,
+    "fault": "scale",
+    "factor": 0.1
+   },
+   "per_trial_gain": [
+    0.6285999864339828
+   ],
+   "trials_below_start": 0
+  },
+  "repair_noise_lenet_fashion": {
+   "mean_best_by_round": [
+    0.8511999845504761,
+    0.8511999845504761
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8511999845504761
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.23899999260902405,
+    "test": 0.23720000684261322,
+    "clean_feedback": 0.8740000128746033,
+    "clean_test": 0.8503999710083008,
+    "source": 0,
+    "fault": "noise",
+    "sd_factor": 1.0,
+    "seed": 0
+   },
+   "per_trial_gain": [
+    0.6139999777078629
+   ],
+   "trials_below_start": 0
+  },
+  "lenet_kmnist": {
+   "mean_best_by_round": [
+    0.847599983215332,
+    0.847599983215332
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.847599983215332
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0
+  },
+  "repair_conv2zero_lenet_kmnist": {
+   "mean_best_by_round": [
+    0.847599983215332,
+    0.847599983215332
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.847599983215332
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.7304999828338623,
+    "test": 0.6703000068664551,
+    "clean_feedback": 0.9365000128746033,
+    "clean_test": 0.8495000004768372,
+    "source": 0,
+    "fault": "conv2zero",
+    "channel": 1
+   },
+   "per_trial_gain": [
+    0.17729997634887695
+   ],
+   "trials_below_start": 0
+  },
+  "repair_fcswap_lenet_kmnist": {
+   "mean_best_by_round": [
+    0.847599983215332,
+    0.847599983215332
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.847599983215332
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.7384999990463257,
+    "test": 0.6801000237464905,
+    "clean_feedback": 0.9365000128746033,
+    "clean_test": 0.8495000004768372,
+    "source": 0,
+    "fault": "fcswap",
+    "classes": [
+     3,
+     5
+    ]
+   },
+   "per_trial_gain": [
+    0.16749995946884155
+   ],
+   "trials_below_start": 0
+  },
+  "repair_scale_lenet_kmnist": {
+   "mean_best_by_round": [
+    0.847599983215332,
+    0.847599983215332
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.847599983215332
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.23149999976158142,
+    "test": 0.20810000598430634,
+    "clean_feedback": 0.9365000128746033,
+    "clean_test": 0.8495000004768372,
+    "source": 0,
+    "fault": "scale",
+    "factor": 0.1
+   },
+   "per_trial_gain": [
+    0.6394999772310257
+   ],
+   "trials_below_start": 0
+  },
+  "repair_noise_lenet_kmnist": {
+   "mean_best_by_round": [
+    0.847599983215332,
+    0.847599983215332
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.847599983215332
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.2409999966621399,
+    "test": 0.1987999975681305,
+    "clean_feedback": 0.9365000128746033,
+    "clean_test": 0.8495000004768372,
+    "source": 0,
+    "fault": "noise",
+    "sd_factor": 1.0,
+    "seed": 0
+   },
+   "per_trial_gain": [
+    0.6487999856472015
+   ],
+   "trials_below_start": 0
+  },
+  "text_agnews": {
+   "mean_best_by_round": [
+    0.8528947368421053,
+    0.8528947368421053
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8528947368421053
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0
+  },
+  "repair_swap_text_agnews": {
+   "mean_best_by_round": [
+    0.8528947368421053,
+    0.8528947368421053
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8528947368421053
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.5265,
+    "test": 0.513421052631579,
+    "clean_feedback": 0.8575,
+    "clean_test": 0.8528947368421053,
+    "source": null,
+    "fault": "swap",
+    "classes": [
+     "Business",
+     "Technology"
+    ]
+   },
+   "per_trial_gain": [
+    0.33947368421052626
+   ],
+   "trials_below_start": 0
+  },
+  "text_sst2": {
+   "mean_best_by_round": [
+    0.8841743119266054,
+    0.8841743119266054
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8841743119266054
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0
+  },
+  "repair_swap_text_sst2": {
+   "mean_best_by_round": [
+    0.8841743119266054,
+    0.8841743119266054
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8841743119266054
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.1205,
+    "test": 0.1158256880733945,
+    "clean_feedback": 0.8795,
+    "clean_test": 0.8841743119266054,
+    "source": null,
+    "fault": "swap",
+    "classes": [
+     "negative",
+     "positive"
+    ]
+   },
+   "per_trial_gain": [
+    0.7683486238532109
+   ],
+   "trials_below_start": 0
+  },
+  "text_dbpedia": {
+   "mean_best_by_round": [
+    0.8671052631578947,
+    0.8671052631578947
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8671052631578947
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0
+  },
+  "repair_swap_text_dbpedia": {
+   "mean_best_by_round": [
+    0.8671052631578947,
+    0.8671052631578947
+   ],
+   "scored_trials_by_round": [
+    1,
+    1
+   ],
+   "per_trial_final": [
+    0.8671052631578947
+   ],
+   "blocked_trials": 0,
+   "invalid_replies": 0,
+   "start": {
+    "feedback": 0.7105,
+    "test": 0.7285526315789473,
+    "clean_feedback": 0.846,
+    "clean_test": 0.8671052631578947,
+    "source": null,
+    "fault": "swap",
+    "classes": [
+     "Album",
+     "Film"
+    ]
+   },
+   "per_trial_gain": [
+    0.13855263157894737
+   ],
+   "trials_below_start": 0
+  }
+ }
+}

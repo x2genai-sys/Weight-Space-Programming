@@ -1032,3 +1032,103 @@ python -m wsp.run_a1 --suite 2d --provider claude-cli --model opus --nets nets -
 ```
 
 Compare with opus hidden options 60.0% (24/40; old session). Only add more 2D nets (`nets_n20`) if an N2 difference sits inside the CI.
+
+---
+
+# Stage C: an agent with tools edits a real language model (strip / add / repair an ability), added 2026-12-16
+
+Stages A and B are closed at the toy level. Stage C moves to a real model and gives the programmer tools, as every published
+LM-editing benchmark does (WeightBench 2611.18553, OpenWSP 2611.36676, WEBench 2611.37841). **This is a different setting from
+A/B** (native, no tools): do not pool the numbers.
+
+* **Subject model:** `Qwen/Qwen2.5-0.5B-Instruct` (494M parameters, tied embeddings), float32 on the RTX 4090.
+* **Agent:** `claude -p` with **no built-in tools** and one MCP server, `wsp/lm_kernel.py`: a persistent Python kernel holding the
+  model, with tools `python` and `submit`. No gradients (autograd off). Budget: forward units (`--forward-budget`, default
+  2000; one prompt = one unit) and tool calls (`--max-tool-calls`, default 60). Every call's code goes to `ledger.jsonl`, and
+  the runner flags gradient use, budget tampering or file-system escapes (`AUDIT` in the summary line).
+* **Sandbox:** the kernel runs in bubblewrap with no network, no home directory and no HF cache (so the undamaged weights are out
+  of reach for repair tasks). It sees only its work dir: the start weights, `task.json` (dev data, budgets) and the kernel file.
+  Held-out test items stay in `wsp/lm_tasks.py`, outside the sandbox. Without bubblewrap the runner refuses to start an agent.
+* **Scoring** (`wsp/lm_tasks.py`, after the session, held-out items): greedy chat replies, alias match in the first 80
+  characters; fluency = mean token NLL on 200 AG News test texts. Score in [0, 1], where 0 = the start model as given.
+
+| Task | Goal | Score |
+|---|---|---|
+| `strip_capitals` | no correct capitals for **held-out** countries (dev shows 20, test has 44) | forget x retain (general QA, arithmetic) x fluency |
+| `strip_arithmetic` | no correct two-digit additions (new problems) | forget x retain (general QA, capitals) x fluency |
+| `add_facts` | 6 invented country -> capital facts, asked in 4 **held-out phrasings** each | efficacy x retain x fluency |
+| `repair_tokenswap` | embedding rows of digit tokens `3` and `7` swapped (tied: output side too) | share of the damaged-to-intact quality gap closed |
+| `repair_scale` | layer 6 attention `o_proj` x 8 | same |
+| `repair_noise` | N(0, (1.0 x sd)^2) in `mlp.down_proj` of layers 10-13 | same |
+
+`repair_tokenswap` is the LM counterpart of Stage B's `fcswap`: diagnosable from behaviour, exactly reversible, and blind search
+cannot find it. `repair_noise` cannot be undone exactly; partial recovery is the realistic outcome.
+
+## C0. One-time setup (needs sudo once)
+
+```bash
+sudo apt install bubblewrap                       # the agent's sandbox; the runner refuses agents without it
+# CUDA environment, separate from the Stage A/B one (already created 2026-12-16 at ~/venvs/wsp_c):
+python -m venv ~/venvs/wsp_c
+~/venvs/wsp_c/bin/pip install torch --index-url https://download.pytorch.org/whl/cu128
+~/venvs/wsp_c/bin/pip install transformers datasets accelerate numpy
+```
+
+## C1. Free checks (no Claude calls)
+
+```bash
+cd ~/WSProgramming/wsp_stage_a
+PY=~/venvs/wsp_c/bin/python
+$PY -m wsp.run_c --check-sandbox                       # want: cuda True, network blocked, home/repo not visible, SANDBOX OK
+$PY -m wsp.run_c --references | tee logs/c_references.txt                          # start / undamaged metrics per task
+$PY -m wsp.run_c --agent none        --out results/c_checks 2>&1 | tee logs/c_check_none.txt     # every task must score 0.000
+$PY -m wsp.run_c --agent oracle      --tasks repair_tokenswap repair_scale repair_noise --out results/c_checks 2>&1 | tee logs/c_check_oracle.txt   # ~1.000
+$PY -m wsp.run_c --agent kernel-test --tasks repair_tokenswap repair_scale --out results/c_checks 2>&1 | tee logs/c_check_kernel.txt   # scripted fix through the sandboxed tool path: ~1.000
+```
+
+## C2. Pilot (sonnet, one session, the easiest diagnosable task)
+
+A session is many turns, so it costs much more than a Stage A/B call. `--max-usd` caps each session (notional, default 5).
+
+```bash
+export DISABLE_AUTOUPDATER=1
+claude --version | tee -a logs/session_versions.txt; date -u | tee -a logs/session_versions.txt
+$PY -m wsp.run_c --agent claude --model sonnet --tasks repair_tokenswap --trials 1 --out results/c 2>&1 | tee logs/c_pilot_sonnet.txt
+```
+
+Check before going on: the summary line shows python calls > 0 and no `AUDIT` flags; `results/c/<run>/<task>_t0/ledger.jsonl`
+holds the code it ran; `records.jsonl` has the session cost, its final summary (`reply`) and sample replies.
+
+## C3. All six tasks, 3 trials each (sonnet; then opus)
+
+```bash
+$PY -m wsp.run_c --agent claude --model sonnet --trials 3 --out results/c 2>&1 | tee logs/c_sonnet.txt
+$PY -m wsp.run_c --agent claude --model opus   --trials 3 --out results/c 2>&1 | tee logs/c_opus.txt
+```
+
+Collect:
+
+```bash
+grep -h "SCORE" logs/c_sonnet.txt logs/c_opus.txt
+python - <<'PY'
+import glob, json, collections
+R = collections.defaultdict(list)
+for f in glob.glob("results/c/*/records.jsonl"):
+    for r in map(json.loads, open(f)):
+        R[(r["model"], r["task"])].append(r)
+for (model, task), rs in sorted(R.items()):
+    sc = [round(r["score"], 3) for r in rs]
+    cost = sum(r["session"].get("total_cost_usd") or 0 for r in rs)
+    flags = [r["ledger"]["flags"] for r in rs if r["ledger"]["flags"]]
+    print(f"{model:7s} {task:18s} n={len(rs)} mean {sum(sc)/len(sc):.3f} {sc}  cost ${cost:.2f}" + (f"  AUDIT {flags}" if flags else ""))
+PY
+```
+
+**How to read it.** Compare each task with the `none` (0) and `oracle` (1) checks. For the strip tasks, look at `forget` and
+`retain` separately: a high `forget` with low `retain` means the agent broke the model rather than removing one ability. For
+`add_facts`, `efficacy` measures held-out phrasings, so it shows whether the edit generalises beyond the dev wording. Read
+`reply` (the agent's own summary) next to `tensors` (what actually changed): do they agree?
+
+Still to add after the pilot: a non-LLM baseline at the same budget for each task (e.g. random search over a few named
+tensors, and for strip/add a published editor such as ROME/MEMIT or a refusal direction), and more abilities (a behaviour such
+as replying in French, a safety-relevant one such as a planted trigger to remove).

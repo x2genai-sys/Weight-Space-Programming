@@ -1,0 +1,13 @@
+# Python 3.12 venv: uv venv --python 3.12 ~/venvs/bwsp && uv pip install --python ~/venvs/bwsp/bin/python -r requirements.txt
+# (PyPI's Linux torch wheels are CUDA builds.)
+torch==2.11.0          # 2.16 (cu132) segfaults on CUDA init on this WSL machine; 2.11 (cu130) works
+torchvision==0.26.0
+ultralytics          # YOLO models and reference training; inference/scoring here does not use its predictor
+numpy
+opencv-python        # pulled in by ultralytics; image loading and letterboxing
+pillow
+pyyaml
+safetensors          # submissions (weight diffs)
+openai               # local llama.cpp server (OpenAI-compatible) for the `openai` provider and the `local` agent
+pycocotools          # tests only: checks bwsp.metrics against the official COCO evaluator
+pytest

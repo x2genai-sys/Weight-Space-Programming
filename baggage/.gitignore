@@ -1,0 +1,9 @@
+data/
+refs/
+results/
+manual/
+.bwsp_cache*/
+*.pt
+*.safetensors
+__pycache__/
+.pytest_cache/

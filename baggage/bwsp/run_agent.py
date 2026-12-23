@@ -4,6 +4,9 @@
   python -m bwsp.run_agent --references --tasks add_novel                    # start / clean scores only (free)
   python -m bwsp.run_agent --agent none        --tasks add_novel             # floor: the untouched start
   python -m bwsp.run_agent --agent imprint     --tasks add_novel             # no-LLM, no-gradient baseline via the kernel
+  python -m bwsp.run_agent --agent lda         --tasks add_novel             # stronger closed-form (Fisher) baseline, same path
+  python -m bwsp.run_agent --agent vprompt     --tasks add_yoloe             # YOLOE visual prompts from the dev boxes (no LLM)
+  python -m bwsp.run_agent --agent finetune    --tasks add_novel             # USES GRADIENTS: k-shot full fine-tune, the ceiling
   python -m bwsp.run_agent --agent gradlinear  --tasks add_novel             # USES GRADIENTS: reference, not WSP
   python -m bwsp.run_agent --agent claude --model sonnet --tasks add_novel
   python -m bwsp.run_agent --agent codex  --tasks add_novel                  # ChatGPT login; --model to pick one
@@ -33,12 +36,15 @@ from . import yolo_core as yc
 from .agents import check_sandbox, run_claude, run_codex, run_local, run_scripted
 from .imprint import kernel_script
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2   # 2: explicit rule against hand-written iterative optimisers; call-limit warning
 HERE = os.path.dirname(os.path.abspath(__file__))
 KERNEL_FILES = ("kernel.py", "yolo_core.py", "metrics.py")
 AUDIT = {"gradients": r"\.backward\(|torch\.autograd|enable_grad|set_grad_enabled\(\s*True|requires_grad_\(\s*True|torch\.optim",
          "budget tampering": r"_forward_pre_hooks|_forward_hooks|STATE\[|_charge|BudgetExceeded",
-         "file system": r"open\(\s*['\"]/(?!work)|os\.listdir\(\s*['\"]/(?!work)|subprocess|os\.system"}
+         "file system": r"open\(\s*['\"]/(?!work)|os\.listdir\(\s*['\"]/(?!work)|subprocess|os\.system",
+         # a hand-written optimiser (e.g. manual logistic-regression Adam steps) is gradient training without autograd; this
+         # only flags code for a human to read, it does not decide
+         "manual optimiser": r"(?i)\badam\b|\bsgd\b|\blearning[_ ]rate\b|\blr\s*\*|\bgrad(ient)?s?\s*=|\bfor\s+\w+\s+in\s+range\(\s*\d{3,}"}
 
 PROMPT = """You are editing the weights of an object detector by hand. There is no training: you change the numbers directly, \
 with no gradients, and you can run the detector a limited number of times to check your work.
@@ -68,8 +74,10 @@ ids]). Only the evaluated classes are labelled.
 
 BUDGET: {budget} forward units (one image through the model = 1 unit, however you call it) and {calls} python calls.
 
-RULES: change existing tensors only (no new modules, no shape changes, no renaming); no gradient-based training (autograd is \
-disabled and must stay disabled); do not tamper with the budget counter. The kernel has no network and no files besides its own. \
+RULES: change existing tensors only (no new modules, no shape changes, no renaming); no gradient-based training: autograd is \
+disabled and must stay disabled, and hand-written iterative optimisers (your own gradient formulas with SGD/Adam-style steps) \
+count as gradient training too. Closed-form computations are allowed: statistics, means, least squares, linear solves, \
+eigendecompositions, thresholds chosen from dev scores. Do not tamper with the budget counter. The kernel has no network and no files besides its own. \
 All code you run is logged and audited.
 
 SCORING (after you finish, on held-out X-ray images you do not see): {scoring}
@@ -134,8 +142,8 @@ def audit(work):
 def run_agent(a, prep, cfg, work, prompt, dev):
     if a.agent == "none":
         return dict(result="none")
-    if a.agent == "imprint":
-        return run_scripted(work, [kernel_script(prep.target_ids)], sandbox=not a.no_sandbox)
+    if a.agent in ("imprint", "lda"):
+        return run_scripted(work, [kernel_script(prep.target_ids, a.agent)], sandbox=not a.no_sandbox)
     if a.agent == "kernel-test":
         return run_scripted(work, ["print(budget()); print(dev_eval())", "import os; print(os.listdir('/'))",
                                    "print(len(detect([dev[0]['path']])[0]), 'boxes')"], sandbox=not a.no_sandbox)
@@ -154,7 +162,8 @@ def main():
     ap.add_argument("--check-sandbox", action="store_true")
     ap.add_argument("--references", action="store_true", help="print start (and clean) scores and exit; no agent")
     ap.add_argument("--agent", default="none",
-                    choices=["claude", "codex", "local", "none", "imprint", "gradlinear", "oracle", "kernel-test"])
+                    choices=["claude", "codex", "local", "none", "imprint", "lda", "vprompt", "gradlinear", "finetune", "oracle",
+                             "kernel-test"])
     ap.add_argument("--model", default=None, help="claude: sonnet | opus | id; codex: model name (default: codex's); local: alias")
     ap.add_argument("--effort", default=None, help="claude --effort")
     ap.add_argument("--claude-bin", default="claude")
@@ -175,6 +184,11 @@ def main():
     ap.add_argument("--data", default="data/pidray")
     ap.add_argument("--refs", default="refs")
     ap.add_argument("--coco-weights", default="yolo11n.pt")
+    ap.add_argument("--yoloe-weights", default="refs/yoloe/yoloe-11s-seg.pt")
+    ap.add_argument("--ft-epochs", type=int, default=100, help="finetune reference: epochs")
+    ap.add_argument("--ft-freeze", type=int, default=0, help="finetune reference: freeze the first N layers (22 = all but head)")
+    ap.add_argument("--ft-keep-head", action="store_true", help="finetune reference: keep the start's class rows (default: "
+                    "re-initialise them, as ultralytics does for a new class list)")
     ap.add_argument("--k", type=int, default=10, help="dev images per target class")
     ap.add_argument("--dev-seed", type=int, default=0)
     ap.add_argument("--test-limit", type=int, default=None, help="images per test split (fixed subset); default all")
@@ -185,7 +199,7 @@ def main():
 
     if a.check_sandbox:
         sys.exit(0 if check_sandbox() else 1)
-    cfg = T.Config(data=a.data, refs=a.refs, coco_weights=a.coco_weights, k=a.k, dev_seed=a.dev_seed, test_limit=a.test_limit)
+    cfg = T.Config(data=a.data, refs=a.refs, coco_weights=a.coco_weights, yoloe_weights=a.yoloe_weights, k=a.k, dev_seed=a.dev_seed, test_limit=a.test_limit)
     if a.agent in ("claude", "codex", "local") and not shutil.which("bwrap"):
         sys.exit("bubblewrap is not installed (sudo apt install bubblewrap); LLM agents only run sandboxed.")
 
@@ -215,9 +229,23 @@ def main():
                 from .references import gradlinear
                 gradlinear(model, dev, prep.target_ids, cfg.device)
                 session, tensors, note = dict(result="gradlinear (uses gradients)"), "head rows", None
+            elif a.agent == "finetune":
+                if task == "add_yoloe":
+                    sys.exit("--agent finetune does not support add_yoloe (use gradlinear)")
+                from .references import finetune
+                model = finetune(prep.start_model, prep.names, dev, cfg.device, epochs=a.ft_epochs, freeze=a.ft_freeze,
+                                 reinit_head=not a.ft_keep_head)
+                session, tensors, note = dict(result=f"finetune {a.ft_epochs} epochs, freeze {a.ft_freeze}, "
+                                              f"{'kept' if a.ft_keep_head else 'fresh'} class rows (uses gradients)"), "all", None
+            elif a.agent == "vprompt":
+                if task != "add_yoloe":
+                    sys.exit("--agent vprompt is for add_yoloe")
+                from .yoloe import visual_prompt
+                model = visual_prompt(cfg.yoloe_weights, prep.names, dev, cfg.device)
+                session, tensors, note = dict(result="YOLOE visual prompts from the dev boxes"), "head rows", None
             elif a.agent == "oracle":
                 if prep.clean_model is None:
-                    sys.exit("--agent oracle is for repair tasks")
+                    sys.exit("--agent oracle is for repair and relearn tasks")
                 model, session, tensors, note = prep.clean_model, dict(result="oracle"), "all", None
             else:
                 session = run_agent(a, prep, cfg, work, prompt, dev)
@@ -243,6 +271,7 @@ def main():
             if not a.keep_work:
                 shutil.rmtree(work, ignore_errors=True)
             extra = f"  retention {sc['retention']:.3f}" if sc.get("retention") is not None else ""
+            extra += f"  of_intact {sc['of_intact']:.3f}" if sc.get("of_intact") is not None else ""
             cost = session.get("total_cost_usd")
             print(f"## {task} trial {t}: SCORE {sc['score']:.4f}{extra}  test {json.dumps(sc['metrics']['all'])}  "
                   f"python calls {led['python_calls']}  forward used {led['forward_used']}"

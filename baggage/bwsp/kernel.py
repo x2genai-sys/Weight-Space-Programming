@@ -125,7 +125,12 @@ def run_python(code):
     if len(text) > MAX_OUT:
         text = text[:MAX_OUT // 2] + f"\n...[{len(text) - MAX_OUT} chars cut]...\n" + text[-MAX_OUT // 2:]
     _ledger(tool="python", code=code, units=STATE["used"] - before, error=err, chars=len(buf.getvalue()))
-    return text + f"\n[budget: {STATE['used']}/{BUDGET} forward units, {STATE['calls']}/{MAX_CALLS} tool calls]", err
+    left = MAX_CALLS - STATE["calls"]
+    warn = ""
+    if left <= 5 and not STATE.get("submitted"):
+        warn = (f"\nWARNING: {left} python calls left and nothing submitted yet. Only a submitted model is scored: call "
+                "submit now (you may keep improving and submit again).")
+    return text + f"\n[budget: {STATE['used']}/{BUDGET} forward units, {STATE['calls']}/{MAX_CALLS} tool calls]" + warn, err
 
 
 def submit():
@@ -142,6 +147,7 @@ def submit():
     save_file(changed, os.path.join(WORK, "submission.safetensors"))
     n = sum(int((v != _start[k]).sum()) for k, v in changed.items())
     _ledger(tool="submit", tensors=sorted(changed), params_changed=n, forward_used=STATE["used"])
+    STATE["submitted"] = True
     return f"saved: {len(changed)} tensors changed, {n} numbers changed. You may keep working; the last submit counts.", False
 
 

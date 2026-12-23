@@ -1,0 +1,6 @@
+codex: /home/test/.nvm/versions/node/v22.23.2/bin/codex  codex-cli 0.146.0
+note: /home/test/.codex/config.toml has `model_provider = "llamacpp"`; bwsp passes --ignore-user-config and model_provider=openai, so it is not used
+login status: Logged in using ChatGPT
+[1] basic call  -> 'READY'   provenance {'models': [], 'usage': {'input_tokens': 6480, 'cached_input_tokens': 5504, 'cache_write_input_tokens': 0, 'output_tokens': 5, 'reasoning_output_tokens': 0}, 'commands': [], 'utc': '2026-12-22T04:50:48Z'}
+[2] tools probe -> 'functions.exec\nfunctions.wait\nfunctions.request_user_input\napply_patch\nmulti_agent_v1__close_agent\nmulti_agent_v1__resume_agent\nmulti_agent_v1__send_input\nmulti_agent_v1__spawn_agent\nmulti_agent_v1__wait_agent\nupdate_plan\nview_image'
+WARNING: the model reports tools. claude-cli: check --claude-args; codex: check llm.CODEX_DISABLE against `codex features list` (feature names change between versions).

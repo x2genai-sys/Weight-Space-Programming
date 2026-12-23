@@ -1,0 +1,7 @@
+cuda available: True
+network: blocked (good)
+real home visible: False (want False)
+repo visible: False (want False)
+ultralytics importable: True
+
+SANDBOX OK

@@ -1,0 +1,8 @@
+run dir: /home/test/WSProgramming/baggage/results/text/codex_default_1798009219
+
+## add_novel: prompt ~2458 tokens; 40 dev images
+   start (untouched) 0.0000 | imprint (same statistics, no LLM) 0.0004
+  trial 0 round 1: ERROR no parseable JSON object found (Expecting ',' delimiter: line 1 column 2268 (char 2267))  -> TEST score 0.0000
+  trial 1 round 1: ERROR gun P3: need 80 finite weights, got shape (79,)  -> TEST score 0.0000
+  trial 2 round 1: ERROR gun P3: need 80 finite weights, got shape (78,)  -> TEST score 0.0000
+## add_novel: test mAP50-95 of added classes, mean over 3 trials 0.0000 (per trial [0.0, 0.0, 0.0]) | imprint 0.0004 | start 0.0000   LLM calls 3, cache hits 0

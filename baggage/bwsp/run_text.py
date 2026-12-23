@@ -30,31 +30,29 @@ from .imprint import class_stats, imprint_rows, write_rows
 from .llm import add_llm_args, make_llm, strip_think
 from .metrics import map_coco
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2   # 2: per-channel table, sparse {"channel": weight} rows (v1 replies miscounted 80-number lists)
 SCALES = ("P3", "P4", "P5")
 
 
-def fmt(v, nd=2):
-    return " ".join(f"{x:.{nd}f}" if abs(x) >= 0.005 else f"{0:.{nd}f}" for x in np.asarray(v, float))
-
-
 def stats_text(stats, prep):
+    """One table per scale, one line per input channel (explicit index, so no counting is needed)."""
     parts = []
     for s, st in enumerate(stats):
         C = len(st["mu_bg"])
-        parts.append(f"## Scale {SCALES[s]} (stride {[8, 16, 32][s]}), {C} input channels, {st['n_bg']} background cells")
-        parts.append(f"background mean: {fmt(st['mu_bg'])}")
-        parts.append(f"background sd:   {fmt(st['sd_bg'])}")
-        for c in prep.target_ids:
-            mu, n = st["pos"][c]
-            parts.append(f"{prep.names[c]} mean ({n} cells): " + (fmt(mu) if mu is not None else "no cells"))
+        counts = ", ".join(f"{prep.names[c]} {st['pos'][c][1]}" for c in prep.target_ids)
+        parts.append(f"## Scale {SCALES[s]} (stride {[8, 16, 32][s]}), channels 0-{C - 1}; cells: background {st['n_bg']}, "
+                     f"{counts}")
+        parts.append("ch | bg_mean bg_sd | " + " ".join(f"{prep.names[c]}_mean" for c in prep.target_ids))
+        for j in range(C):
+            cls = " ".join(f"{st['pos'][c][0][j]:.2f}" if st["pos"][c][0] is not None else "na" for c in prep.target_ids)
+            parts.append(f"{j} | {st['mu_bg'][j]:.2f} {st['sd_bg'][j]:.2f} | {cls}")
     return "\n".join(parts)
 
 
 def base_prompt(prep, stats, n_dev):
     C = [len(st["mu_bg"]) for st in stats]
-    skeleton = "{" + ", ".join(f'"{prep.names[c]}": {{"P3": {{"w": [{C[0]} numbers], "b": number}}, "P4": {{...}}, "P5": {{...}}}}'
-                               for c in prep.target_ids[:1]) + ", ...}"
+    skeleton = "{" + ", ".join(f'"{prep.names[c]}": {{"P3": {{"w": {{"<channel>": number, ...}}, "b": number}}, "P4": {{...}}, '
+                               f'"P5": {{...}}}}' for c in prep.target_ids[:1]) + ", ...}"
     return (
         "You are writing part of an object detector's weights BY HAND. No training, no tools: decide the numbers and write them.\n\n"
         f"TASK: {T.TASK_TEXT[prep.task]}\n\n"
@@ -73,7 +71,9 @@ def base_prompt(prep, stats, n_dev):
         f"{stats_text(stats, prep)}\n\n"
         "Reply with a summary of at most two sentences, then exactly ONE ```json block of the form\n"
         f"{skeleton}\n"
-        "with every class and every scale fully written out as numbers (no ellipses, no code). Use at most 3 decimals."
+        "with every class and every scale written out (no ellipses, no code). \"w\" maps channel indices (as in the tables: "
+        f"P3 0-{C[0] - 1}, P4 0-{C[1] - 1}, P5 0-{C[2] - 1}) to weights; channels you leave out get weight 0, so you may "
+        "write only the channels you use. Use at most 3 decimals."
     )
 
 
@@ -91,9 +91,20 @@ def parse(text, prep, stats):
             e = entry.get(key) or entry.get(key.lower())
             if e is None:
                 raise ValueError(f"{prep.names[c]}: scale {key} missing")
-            w, b = np.asarray(e["w"], float), float(e["b"])
-            if w.shape != stats[s]["mu_bg"].shape or not np.isfinite(w).all() or not np.isfinite(b):
-                raise ValueError(f"{prep.names[c]} {key}: need {len(stats[s]['mu_bg'])} finite weights, got shape {w.shape}")
+            w, b, C = e["w"], float(e["b"]), len(stats[s]["mu_bg"])
+            if isinstance(w, dict):           # sparse {"channel": weight}; missing channels are 0
+                full = np.zeros(C)
+                for j, v in w.items():
+                    j = int(j)
+                    if not 0 <= j < C:
+                        raise ValueError(f"{prep.names[c]} {key}: channel {j} out of range 0-{C - 1}")
+                    full[j] = float(v)
+                w = full
+            else:
+                w = np.asarray(w, float)
+            if w.shape != (C,) or not np.isfinite(w).all() or not np.isfinite(b):
+                raise ValueError(f"{prep.names[c]} {key}: need a {{channel: weight}} map over 0-{C - 1} (or {C} numbers), "
+                                 f"got shape {w.shape}")
             rows[(s, c)] = (w, b)
     return rows
 
@@ -101,7 +112,9 @@ def parse(text, prep, stats):
 def rows_json(rows, prep, nd=3):
     out = {}
     for (s, c), (w, b) in sorted(rows.items()):
-        out.setdefault(prep.names[c], {})[SCALES[s]] = dict(w=np.round(w, nd).tolist(), b=round(float(b), nd))
+        w = np.round(np.asarray(w, float), nd)
+        out.setdefault(prep.names[c], {})[SCALES[s]] = dict(w={str(j): float(v) for j, v in enumerate(w) if v != 0},
+                                                            b=round(float(b), nd))
     return json.dumps(out, separators=(",", ":"))
 
 

@@ -1,0 +1,11 @@
+run dir: /home/test/WSProgramming/baggage/results/text/mock_mock_1797922608
+
+## add_novel: prompt ~2458 tokens; 40 dev images
+   start (untouched) 0.0000 | imprint (same statistics, no LLM) 0.0004
+  trial 0 round 1: dev mAP50-95 0.001, mAP50 0.002; per class AP50-95 {'gun': 0.0, 'knife': 0.0, 'sprayer': 0.0, 'lighter': 0.002}  -> TEST score 0.0004
+## add_novel: test mAP50-95 of added classes, mean over 1 trials 0.0004 (per trial [0.0004]) | imprint 0.0004 | start 0.0000   LLM calls 0, cache hits 0
+
+## add_coco: prompt ~4945 tokens; 120 dev images
+   start (untouched) 0.0000 | imprint (same statistics, no LLM) 0.0006
+  trial 0 round 1: dev mAP50-95 0.002, mAP50 0.003; per class AP50-95 {'gun': 0.0, 'knife': 0.0, 'wrench': 0.0, 'pliers': 0.0, 'scissors': 0.0, 'hammer': 0.0, 'handcuffs': 0.006, 'baton': 0.0, 'sprayer': 0.0, 'powerbank': 0.004, 'lighter': 0.012, 'bullet': 0.0}  -> TEST score 0.0006
+## add_coco: test mAP50-95 of added classes, mean over 1 trials 0.0006 (per trial [0.0006]) | imprint 0.0006 | start 0.0000   LLM calls 0, cache hits 0

@@ -21,9 +21,11 @@ Programmers: **Claude** (`claude -p`, subscription login), **Codex** (`codex exe
   Tests check it against ultralytics' predictor, and `train_refs --crosscheck` compares it with ultralytics `val`.
 * **mAP = COCOeval.** `metrics.py` is a port of pycocotools' bbox evaluation; the tests require equality with pycocotools to
   1e-9 on random cases.
-* **Baselines next to every LLM number.** `none` (start, the floor); `imprint`: a 30-line scripted, no-LLM, no-gradient
-  solution sent through the same MCP kernel path (the bar an LLM must beat); `gradlinear`: the same head rows fitted with
-  gradients on the same dev data (a reference, **not** WSP); `oracle` for repair (the undamaged model, scores 1.0).
+* **Baselines next to every LLM number.** `none` (start, the floor); `imprint` and `lda` (closed-form Fisher rows, keeps the
+  base classes): scripted, no-LLM, no-gradient solutions sent through the same MCP kernel path (the bar an LLM must beat);
+  `vprompt` (YOLOE's own visual prompts, `add_yoloe`); `gradlinear`: the same head rows fitted with gradients on the same dev
+  data, and `finetune`: ordinary ultralytics fine-tuning of the whole model on the same dev images (references, **not** WSP;
+  `finetune` is the ceiling for the data); `oracle` for repair/relearn (the undamaged model).
 * **Provider routing is pinned.** Claude runs with `ANTHROPIC_*` stripped, no tools, no MCP besides the kernel, user settings
   ignored. **Codex runs in a fresh temporary `CODEX_HOME`** that holds only a link to `~/.codex/auth.json`, with
   `--ignore-user-config` and `model_provider="openai"`: this machine's `~/.codex/config.toml` sets `model_provider = "llamacpp"`,
@@ -77,6 +79,8 @@ python -m bwsp.check_providers --provider openai --base-url http://127.0.0.1:800
 |---|---|---|---|
 | `add_novel` | YOLO trained on 8 base classes (gun, knife, lighter, sprayer unlabelled) + 4 empty class slots | detect the 4 novel classes | test mAP50-95 of the 4; base-class retention reported |
 | `add_coco` | COCO-pretrained yolo11n + 12 empty slots | detect all 12 PIDray classes | test mAP50-95 of the 12 |
+| `relearn_novel` | `full12` with the 4 novel classes' rows erased (the features did learn them) | detect the 4 again, keep the 8 | test mAP50-95 of the 4; retention and `of_intact` (share of the intact rows' mAP) |
+| `add_yoloe` | YOLOE-11s (open-vocabulary), 12 rows fused from text prompts of the class names | detect the 12 in X-ray | test mAP50-95 of the 12 |
 | `repair_swap` / `_scale` / `_noise` | full 12-class model, damaged (gun/knife rows swapped; one backbone conv x0.1; noise on the class branch) | restore it | share of the mAP50-95 gap closed |
 
 An empty slot is a class row with weight 0 and bias -12: the start detects nothing new and is otherwise unchanged (tested).
@@ -105,6 +109,12 @@ python -m bwsp.run_text --provider openai     --tasks add_novel
 Records (prompt, reply, provenance, ledger audit, all metrics, references) go to `results/<form>/<run>/records.jsonl`.
 `--keep-work` keeps the trial work dir (start weights, submission, dev copies).
 
+### What the first round showed (details and sources: `LITERATURE.md`)
+`add_novel` and `add_coco` cannot be solved by editing class rows: even gradient-fitted rows reach < 0.01 mAP, because the
+start features do not separate the new classes (base8 learned them as background). Full gradient fine-tuning on the same 40
+images reaches 0.11, so those two tasks now measure "can the LLM edit features", and they are kept as such. The tasks where a
+weight edit can work, and closed-form baselines leave room, are `relearn_novel` and `add_yoloe` (plus the `repair_*` tasks).
+
 ## Layout
 
 ```
@@ -115,8 +125,9 @@ bwsp/
   data.py           YOLO-format splits, k-shot sampling, synthetic test data
   convert_pidray.py PIDray COCO json -> YOLO layout, by category name, with checks
   tasks.py          task definitions, start models, damage, Scorer, submission checks
-  imprint.py        class statistics + imprinting baseline (trusted side only)
-  references.py     gradlinear (gradients) reference
+  imprint.py        class statistics + imprinting and Fisher (lda) baselines (trusted side only)
+  references.py     gradlinear (rows) and finetune (whole model) gradient references
+  yoloe.py          YOLOE start (text prompts, fused) and the visual-prompt baseline
   agents.py         bubblewrap sandbox, MCP client, claude / codex / local agents
   llm.py            text providers: claude-cli, codex, openai (llama.cpp), mock; disk cache
   run_agent.py      agent form runner          run_text.py   text form runner

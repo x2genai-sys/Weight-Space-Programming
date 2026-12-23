@@ -1,0 +1,13 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/gradlinear_1797918715
+
+## add_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "start_base": {"easy": {"map50_95": 0.8839, "map50": 0.9628}, "hard": {"map50_95": 0.7879, "map50": 0.9376}, "hidden": {"map50_95": 0.593, "map50": 0.7308}, "all": {"map50_95": 0.7896, "map50": 0.9074}}}
+## add_novel trial 0: agent gradlinear (40 dev images)
+## add_novel trial 0: SCORE 0.0044  retention 0.936  test {"map50_95": 0.0044, "map50": 0.0137}  python calls 0  forward used None
+
+## add_coco: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}}
+## add_coco trial 0: agent gradlinear (120 dev images)
+## add_coco trial 0: SCORE 0.0079  test {"map50_95": 0.0079, "map50": 0.0148}  python calls 0  forward used None
+
+records: /home/test/WSProgramming/baggage/results/agent/gradlinear_1797918715/records.jsonl

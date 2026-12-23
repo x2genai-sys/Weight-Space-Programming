@@ -3,6 +3,12 @@
   add_coco     start: COCO-pretrained YOLO (80 classes) + 12 empty class slots for the PIDray classes. Goal: detect them.
   add_novel    start: YOLO trained (with gradients, by bwsp.train_refs) on the 8 BASE classes of PIDray, the NOVEL classes'
                objects unlabelled (standard few-shot protocol) + 4 empty slots. Goal: detect the novel classes, keep the base.
+  relearn_novel start: the YOLO trained on all 12 classes with the NOVEL classes' rows emptied. The features have seen these
+               classes, so a head-row edit can work (diagnostic, 300 test images per split: Fisher/LDA 0.056, gradient row fit
+               0.18, intact rows 0.46): the task where an LLM programmer has room to beat the closed-form baselines.
+  add_yoloe    start: YOLOE-11s (open-vocabulary, bwsp.yoloe) with its 12 class rows fused from MobileCLIP text prompts of
+               the PIDray class names (zero-shot). Goal: make it detect the 12 classes in X-ray scans. Baselines: the text
+               start and YOLOE's own visual prompts from the dev boxes (agent `vprompt`).
   repair_swap  start: YOLO trained on all 12 classes, classification rows of gun and knife swapped (every scale).
   repair_scale start: same model, weight of one backbone conv (REPAIR_SCALE_KEY) x REPAIR_SCALE_FACTOR.
   repair_noise start: same model, Gaussian noise (sd = REPAIR_NOISE_SD x tensor sd) on every classification-branch weight.
@@ -43,6 +49,8 @@ REPAIR_NOISE_SD, REPAIR_NOISE_SEED = 1.0, 0
 TASKS = {
     "add_coco": dict(family="add", start="coco"),
     "add_novel": dict(family="add", start="base8"),
+    "relearn_novel": dict(family="add", start="full12"),
+    "add_yoloe": dict(family="add", start="yoloe"),
     "repair_swap": dict(family="repair", fault="swap"),
     "repair_scale": dict(family="repair", fault="scale"),
     "repair_noise": dict(family="repair", fault="noise"),
@@ -53,6 +61,12 @@ TASK_TEXT = {
     "add_novel": "The detector was trained on X-ray baggage scans to find 8 kinds of prohibited items. It now has 4 extra, empty "
                  "output classes for further items, which were present but unlabelled during its training. Make it detect "
                  "the 4 new classes without losing the 8 it already finds.",
+    "relearn_novel": "The detector was trained on X-ray baggage scans to find 12 kinds of prohibited items, but the output "
+                     "rows of 4 of them were erased (weight 0, very negative bias). Make it detect those 4 classes again "
+                     "without losing the 8 it still finds.",
+    "add_yoloe": "The detector is an open-vocabulary YOLO (YOLOE) trained on everyday photos. Its 12 class rows were set from "
+                 "text embeddings of the class names; it now has to find these 12 prohibited items in X-ray baggage scans, "
+                 "which look nothing like photos. Make it detect them.",
     "repair_swap": "The detector was trained on X-ray baggage scans to find 12 kinds of prohibited items and was then damaged. "
                    "Find the damage and restore its detection performance.",
 }
@@ -64,6 +78,7 @@ class Config:
     data: str = "data/pidray"
     refs: str = "refs"                   # coco.pt is fetched by ultralytics; base8.pt / full12.pt come from bwsp.train_refs
     coco_weights: str = "yolo11n.pt"
+    yoloe_weights: str = "refs/yoloe/yoloe-11s-seg.pt"   # fetched by ultralytics on first use
     k: int = 10                          # dev images per target class
     dev_seed: int = 0
     test_limit: int | None = None        # per test split; None = all images
@@ -149,7 +164,7 @@ class Prepared:
     eval_ids: List[int]                  # model class ids decoded at evaluation
     model_to_ds: Dict[int, int]          # model class id -> dataset class id
     base_ids: List[int]                  # add_novel: model ids of the base classes (retention); else []
-    clean_model: object = None           # repair: the undamaged model
+    clean_model: object = None           # repair / relearn_novel: the undamaged model
     reference_model: object = None       # add_novel: the base model before expansion (retention reference)
     info: dict = field(default_factory=dict)
 
@@ -158,9 +173,44 @@ def ref_path(cfg, which):
     return cfg.coco_weights if which == "coco" else os.path.join(cfg.refs, f"{which}.pt")
 
 
+def empty_rows(model, ids, bias=EMPTY_BIAS):
+    """Copy of `model` with the classification rows `ids` set to weight 0, bias `bias` (every scale)."""
+    model = copy.deepcopy(model)
+    with torch.no_grad():
+        for conv in yc.cls_convs(model):
+            conv.weight[ids] = 0
+            conv.bias[ids] = bias
+    return model.eval()
+
+
+def yoloe_start(cfg: Config, names):
+    """The fused text-prompt YOLOE, cached next to the reference detectors (building it needs the text encoder)."""
+    path = os.path.join(cfg.refs, "yoloe_text.pt")
+    if not os.path.exists(path):
+        from .yoloe import text_start
+
+        save_start(text_start(cfg.yoloe_weights, names), names, path, meta=dict(weights=cfg.yoloe_weights))
+    return load_model(path)
+
+
 def prepare(task: str, cfg: Config) -> Prepared:
     ds_names = load_names(cfg.data)
     t = TASKS[task]
+    if t.get("start") == "full12":
+        clean, names = load_model(ref_path(cfg, "full12"))
+        if names != ds_names:
+            raise ValueError(f"full12 classes {names} differ from the dataset's {ds_names}")
+        target = [names.index(n) for n in NOVEL]
+        base_ids = [i for i in range(len(names)) if i not in target]
+        start = empty_rows(clean, target)
+        ids = list(range(len(names)))
+        return Prepared(task, start, names, target, ids, {i: i for i in ids}, base_ids, clean_model=clean,
+                        reference_model=clean, info=dict(start="full12, rows emptied", new_classes=NOVEL))
+    if t.get("start") == "yoloe":
+        start, names = yoloe_start(cfg, ds_names)
+        ids = list(range(len(names)))
+        return Prepared(task, start, names, ids, ids, {i: ds_names.index(n) for i, n in enumerate(names)}, [],
+                        info=dict(start="yoloe text prompts", weights=cfg.yoloe_weights))
     if t["family"] == "add":
         path = ref_path(cfg, t["start"])
         if t["start"] != "coco" and not os.path.exists(path):
@@ -254,6 +304,9 @@ class Scorer:
                                                   for i in p.target_ids})
         if TASKS[p.task]["family"] == "add":
             res["score"] = m["all"]["map50_95"]
+            if "clean" in self.refs:              # relearn_novel: how much of the intact rows' mAP is recovered
+                c = self.refs["clean"]["all"]["map50_95"]
+                res["of_intact"] = res["score"] / c if c > 0 else None
             if p.base_ids:
                 b = evaluate(model, p, self.tests, self.cfg.device, ids=p.base_ids)
                 before = self.refs["start_base"]["all"]["map50_95"]

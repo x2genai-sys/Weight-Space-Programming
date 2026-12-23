@@ -1,0 +1,19 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/imprint_1797916702
+
+## add_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "start_base": {"easy": {"map50_95": 0.8839, "map50": 0.9628}, "hard": {"map50_95": 0.7879, "map50": 0.9376}, "hidden": {"map50_95": 0.593, "map50": 0.7308}, "all": {"map50_95": 0.7896, "map50": 0.9074}}}
+## add_novel trial 0: agent imprint (40 dev images)
+  [kernel] imprinted 3 scales
+
+[budget: 40/2000 forward units, 1/60 tool calls]
+## add_novel trial 0: SCORE 0.0004  retention 0.118  test {"map50_95": 0.0004, "map50": 0.0011}  python calls 1  forward used 40
+
+## add_coco: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}}
+## add_coco trial 0: agent imprint (120 dev images)
+  [kernel] imprinted 3 scales
+
+[budget: 120/2000 forward units, 1/60 tool calls]
+## add_coco trial 0: SCORE 0.0006  test {"map50_95": 0.0006, "map50": 0.0012}  python calls 1  forward used 120
+
+records: /home/test/WSProgramming/baggage/results/agent/imprint_1797916702/records.jsonl

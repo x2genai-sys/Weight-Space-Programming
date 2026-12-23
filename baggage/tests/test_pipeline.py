@@ -124,7 +124,7 @@ def test_kernel_path_equals_trusted_imprint(env, tmp_path, monkeypatch):
     work = str(tmp_path / "work")
     prepare_work(prep, cfg, a, work)
     out = run_scripted(work, [kernel_script(prep.target_ids)], sandbox=False)
-    assert "imprinted" in out["outputs"][0]
+    assert "imprint: wrote" in out["outputs"][0]
     sub, tensors = T.apply_submission(prep.start_model, os.path.join(work, "submission.safetensors"))
     assert all(".cv3." in t for t in tensors)
     ref, _ = _imprinted(prep, cfg)
@@ -191,3 +191,72 @@ def _cpu_config_init(orig):
         orig(self, *a, **k)
         self.device = "cpu"
     return init
+
+
+def test_kernel_lda_equals_trusted(env, tmp_path, monkeypatch):
+    """The scripted lda agent through the kernel submits the rows fisher_rows computes here."""
+    monkeypatch.setenv("BWSP_KERNEL_DEVICE", "cpu")
+    from bwsp.agents import run_scripted
+    from bwsp.imprint import fisher_rows, kernel_script
+    from bwsp.run_agent import prepare_work
+
+    cfg = env["cfg"]
+    prep = T.prepare("add_coco", cfg)
+    a = argparse.Namespace(forward_budget=500, max_tool_calls=10, call_timeout=600)
+    work = str(tmp_path / "work")
+    prepare_work(prep, cfg, a, work)
+    out = run_scripted(work, [kernel_script(prep.target_ids, "lda")], sandbox=False)
+    assert "lda: wrote" in out["outputs"][0], out["outputs"][0]
+    sub, _ = T.apply_submission(prep.start_model, os.path.join(work, "submission.safetensors"))
+    dev = T.dev_records(prep, cfg)
+    feats, geos = yc.cls_features(prep.start_model, [d["path"] for d in dev], device="cpu")
+    ref = copy.deepcopy(prep.start_model)
+    write_rows(ref, fisher_rows(feats, geos, dev, prep.target_ids, yc.strides(ref), yc.cell_labels), yc.cls_convs)
+    for c_sub, c_ref in zip(yc.cls_convs(sub), yc.cls_convs(ref)):
+        # the solve is ill-conditioned on random-init features: float32 feature differences between processes move it by
+        # ~0.1% per element, so compare whole tensors (the imprint test above checks the same kernel path to 1e-5)
+        for x, y in ((c_sub.weight, c_ref.weight), (c_sub.bias, c_ref.bias)):
+            assert float((x - y).norm() / y.norm().clamp(min=1e-9)) < 1e-3
+
+
+def test_relearn_start_and_oracle(env, monkeypatch):
+    """relearn_novel: start = full12 with the novel rows emptied (other rows untouched); the intact model is the oracle."""
+    cfg = env["cfg"]
+    monkeypatch.setattr(T, "NOVEL", [D.FAKE_CLASSES[0]])
+    prep = T.prepare("relearn_novel", cfg)
+    assert prep.target_ids == [0] and prep.base_ids == [1, 2]
+    for c_s, c_c in zip(yc.cls_convs(prep.start_model), yc.cls_convs(prep.clean_model)):
+        assert float(c_s.weight[0].abs().max()) == 0 and float(c_s.bias[0]) == T.EMPTY_BIAS
+        torch.testing.assert_close(c_s.weight[1:], c_c.weight[1:])
+    sc = T.Scorer(prep, cfg)
+    r = sc.score(prep.clean_model)
+    if sc.refs["clean"]["all"]["map50_95"] > 0:
+        assert r["of_intact"] == pytest.approx(1.0)
+
+
+def test_text_parse_sparse_and_list():
+    """Text replies may give a {channel: weight} map (missing = 0) or the full list; both parse to the same rows."""
+    from bwsp.run_text import parse, rows_json
+
+    prep = T.Prepared("add_coco", None, ["a", "b"], [1], [1], {1: 0}, [])
+    stats = [dict(mu_bg=np.zeros(4))] * 3
+    sparse = {"b": {k: {"w": {"0": 1.5, "3": -2}, "b": -4} for k in ("P3", "P4", "P5")}}
+    full = {"b": {k: {"w": [1.5, 0, 0, -2], "b": -4} for k in ("P3", "P4", "P5")}}
+    r1 = parse("x\n```json\n" + json.dumps(sparse) + "\n```", prep, stats)
+    r2 = parse("```json\n" + json.dumps(full) + "\n```", prep, stats)
+    for k in r1:
+        np.testing.assert_array_equal(r1[k][0], r2[k][0])
+        assert r1[k][1] == r2[k][1] == -4
+    assert parse("```json\n" + rows_json(r1, prep) + "\n```", prep, stats).keys() == r1.keys()
+    with pytest.raises(ValueError):
+        parse("```json\n" + json.dumps({"b": {k: {"w": {"9": 1}, "b": 0} for k in ("P3", "P4", "P5")}}) + "\n```", prep, stats)
+
+
+def test_raw_forward_drops_mask_coefficients():
+    """Segment heads return (B, 4 + nc + nm, A); the core keeps only boxes and class scores."""
+    from ultralytics.nn.tasks import SegmentationModel
+
+    torch.manual_seed(0)
+    m = SegmentationModel("yolo11n-seg.yaml", nc=5, verbose=False).float().eval()
+    out = yc.raw_forward(m, torch.rand(1, 3, 64, 64))
+    assert out.shape[1] == 4 + 5

@@ -1,0 +1,18 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/none_1797921166
+
+## repair_swap: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.7037, "map50": 0.7783}, "hard": {"map50_95": 0.6386, "map50": 0.7668}, "hidden": {"map50_95": 0.4388, "map50": 0.5491}, "all": {"map50_95": 0.6235, "map50": 0.7241}}, "clean": {"easy": {"map50_95": 0.734, "map50": 0.8333}, "hard": {"map50_95": 0.7018, "map50": 0.8565}, "hidden": {"map50_95": 0.4945, "map50": 0.6199}, "all": {"map50_95": 0.6761, "map50": 0.8002}}}
+## repair_swap trial 0: agent none (120 dev images)
+## repair_swap trial 0: SCORE 0.0000  test {"map50_95": 0.6235, "map50": 0.7241}  python calls 0  forward used None
+
+## repair_scale: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "clean": {"easy": {"map50_95": 0.734, "map50": 0.8333}, "hard": {"map50_95": 0.7018, "map50": 0.8565}, "hidden": {"map50_95": 0.4945, "map50": 0.6199}, "all": {"map50_95": 0.6761, "map50": 0.8002}}}
+## repair_scale trial 0: agent none (120 dev images)
+## repair_scale trial 0: SCORE 0.0000  test {"map50_95": 0.0, "map50": 0.0}  python calls 0  forward used None
+
+## repair_noise: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0041, "map50": 0.0059}, "hard": {"map50_95": 0.0012, "map50": 0.0013}, "hidden": {"map50_95": 0.0001, "map50": 0.0001}, "all": {"map50_95": 0.0022, "map50": 0.0027}}, "clean": {"easy": {"map50_95": 0.734, "map50": 0.8333}, "hard": {"map50_95": 0.7018, "map50": 0.8565}, "hidden": {"map50_95": 0.4945, "map50": 0.6199}, "all": {"map50_95": 0.6761, "map50": 0.8002}}}
+## repair_noise trial 0: agent none (120 dev images)
+## repair_noise trial 0: SCORE 0.0000  test {"map50_95": 0.0022, "map50": 0.0027}  python calls 0  forward used None
+
+records: /home/test/WSProgramming/baggage/results/agent/none_1797921166/records.jsonl

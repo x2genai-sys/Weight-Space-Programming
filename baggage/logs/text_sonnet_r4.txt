@@ -1,0 +1,17 @@
+run dir: /home/test/WSProgramming/baggage/results/text/claude-cli_sonnet_1798006148
+
+## add_novel: prompt ~2458 tokens; 40 dev images
+   start (untouched) 0.0000 | imprint (same statistics, no LLM) 0.0004
+  trial 0 round 1: ERROR gun P3: need 80 finite weights, got shape (81,)
+  trial 0 round 2: ERROR gun P3: need 80 finite weights, got shape (78,)
+  trial 0 round 3: dev mAP50-95 0.001, mAP50 0.005; per class AP50-95 {'gun': 0.003, 'knife': 0.002, 'sprayer': 0.0, 'lighter': 0.0}
+  trial 0 round 4: ERROR gun P3: need 80 finite weights, got shape (82,)  -> TEST score 0.0000
+  trial 1 round 1: dev mAP50-95 0.004, mAP50 0.020; per class AP50-95 {'gun': 0.016, 'knife': 0.0, 'sprayer': 0.0, 'lighter': 0.001}
+  trial 1 round 2: ERROR gun P4: need 80 finite weights, got shape (78,)
+  trial 1 round 3: ERROR gun P4: need 80 finite weights, got shape (78,)
+  trial 1 round 4: dev mAP50-95 0.004, mAP50 0.020; per class AP50-95 {'gun': 0.016, 'knife': 0.0, 'sprayer': 0.0, 'lighter': 0.001}  -> TEST score 0.0002
+  trial 2 round 1: ERROR gun P4: need 80 finite weights, got shape (90,)
+  trial 2 round 2: ERROR gun P5: need 80 finite weights, got shape (78,)
+  trial 2 round 3: ERROR gun P4: need 80 finite weights, got shape (79,)
+  trial 2 round 4: dev mAP50-95 0.002, mAP50 0.015; per class AP50-95 {'gun': 0.006, 'knife': 0.001, 'sprayer': 0.0, 'lighter': 0.001}  -> TEST score 0.0000
+## add_novel: test mAP50-95 of added classes, mean over 3 trials 0.0001 (per trial [0.0, 0.0002, 0.0]) | imprint 0.0004 | start 0.0000   LLM calls 12, cache hits 0, notional cost $2.27

@@ -1,0 +1,4 @@
+claude: /home/test/.nvm/versions/node/v22.23.2/bin/claude  2.1.353 (Claude Code)
+[1] basic call  -> 'READY'   provenance {'model_ids': ['claude-sonnet-5-5'], 'utc': '2026-12-23T05:14:05Z', 'cost_usd': 0.0099049, 'duration_ms': 1338}
+[2] tools probe -> 'NONE'
+notional API-equivalent cost: $0.0199

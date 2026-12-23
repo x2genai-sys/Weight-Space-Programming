@@ -1,0 +1,8 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/codex_1797924656
+
+## add_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "start_base": {"easy": {"map50_95": 0.8839, "map50": 0.9628}, "hard": {"map50_95": 0.7879, "map50": 0.9376}, "hidden": {"map50_95": 0.593, "map50": 0.7308}, "all": {"map50_95": 0.7896, "map50": 0.9074}}}
+## add_novel trial 0: agent codex (40 dev images)
+## add_novel trial 0: SCORE 0.0000  retention 1.000  test {"map50_95": 0.0, "map50": 0.0}  python calls 0  forward used 0  [no submission]
+
+records: /home/test/WSProgramming/baggage/results/agent/codex_1797924656/records.jsonl

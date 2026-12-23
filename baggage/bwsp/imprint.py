@@ -9,6 +9,13 @@ Imprinting writes the row that gives logit LO at the background mean and HI at t
   w = (HI - LO) * d / (|d|^2 + RIDGE * C),  d = mu_pos - mu_bg;   b = LO - w . mu_bg
 (RIDGE keeps it finite when the class and background means nearly coincide; with real features |d|^2 >> RIDGE * C.)
 It uses the dev images only, with no gradients. It is the bar an LLM programmer must beat to show it adds anything.
+
+fisher_rows (agent `lda`) is the stronger closed-form baseline (Fisher discriminant, as in classic imprinting / TFA-style
+"novel rows from base features" literature, but solved, not trained):
+  w = (S_pos + S_neg + LAM * tr/C * I)^-1 (mu_pos - mu_neg)     negatives = background AND every other class's core cells
+and the row is calibrated on the dev cells: logit LO_F at the Q-quantile of the negative scores, HI_F at the median positive
+score. Because the other classes' cells are negatives and the threshold sits above almost all of them, the new rows rarely win
+the per-cell argmax on base objects, so base-class retention stays ~1 (plain imprinting drops it).
 """
 from __future__ import annotations
 
@@ -60,6 +67,36 @@ def imprint_rows(stats, class_ids, lo=LO, hi=HI, ridge=RIDGE):
     return rows
 
 
+LAM_F, Q_F, LO_F, HI_F = 0.01, 0.999, -7.0, 1.0
+
+
+def fisher_rows(feats, geos, records, class_ids, strides, cell_labels, lam=LAM_F, q=Q_F, lo=LO_F, hi=HI_F):
+    """{(scale, class): (w, b)} by a regularised Fisher discriminant per scale and class (closed form, no gradients).
+    Every labelled cell of another class is a negative for class c."""
+    rows = {}
+    for s, (F, stride) in enumerate(zip(feats, strides)):
+        C = F.shape[1]
+        X, L = [], []
+        for i, (rec, geo) in enumerate(zip(records, geos)):
+            X.append(F[i].reshape(C, -1).T)
+            L.append(cell_labels(rec["boxes"], rec["cls"], geo, stride, F.shape[2:]).reshape(-1))
+        X, L = np.concatenate(X).astype(np.float64), np.concatenate(L)
+        for c in class_ids:
+            P, N = X[L == c], X[(L != c) & (L != -2)]
+            if len(P) < 2:
+                rows[(s, c)] = (np.zeros(C), lo - 9.0)
+                continue
+            S = np.cov(P.T) + np.cov(N.T)
+            S += lam * np.trace(S) / C * np.eye(C)
+            w = np.linalg.solve(S, P.mean(0) - N.mean(0))
+            w /= max(np.linalg.norm(w), 1e-12)
+            sn = N @ w
+            t_neg, t_pos = np.quantile(sn, q), np.median(P @ w)
+            a = (hi - lo) / max(t_pos - t_neg, 0.05 * sn.std(), 1e-6)   # floor: an inseparable class gets a weak row
+            rows[(s, c)] = (a * w, float(lo - a * t_neg))
+    return rows
+
+
 def write_rows(model, rows, cls_convs):
     """Write {(scale, class): (w, b)} into the classification convs (in place, no autograd)."""
     import torch
@@ -72,14 +109,22 @@ def write_rows(model, rows, cls_convs):
             conv.bias[c] = float(b)
 
 
-def kernel_script(class_ids) -> str:
-    """Python source the scripted agent sends to the kernel: the functions above plus the calls, using only kernel globals."""
+def kernel_script(class_ids, method: str = "imprint") -> str:
+    """Python source the scripted agent sends to the kernel: the functions above plus the calls, using only kernel globals.
+    method: 'imprint' (mean difference) or 'lda' (fisher_rows)."""
     import inspect
 
-    src = "\n\n".join(inspect.getsource(f) for f in (class_stats, imprint_rows, write_rows))
-    return (f"LO, HI, RIDGE = {LO}, {HI}, {RIDGE}\n" + src + "\n\n"
-            "feats, geos = yc.cls_features(model, [d['path'] for d in dev])\n"
-            "recs = [dict(boxes=np.asarray(d['boxes'], float).reshape(-1, 4), cls=np.asarray(d['cls'], int)) for d in dev]\n"
-            f"stats = class_stats(feats, geos, recs, {list(class_ids)}, yc.strides(model), yc.cell_labels)\n"
-            f"write_rows(model, imprint_rows(stats, {list(class_ids)}), yc.cls_convs)\n"
-            "print('imprinted', len(stats), 'scales')\n")
+    ids = list(class_ids)
+    consts = f"LO, HI, RIDGE = {LO}, {HI}, {RIDGE}\nLAM_F, Q_F, LO_F, HI_F = {LAM_F}, {Q_F}, {LO_F}, {HI_F}\n\n"
+    head = ("feats, geos = yc.cls_features(model, [d['path'] for d in dev])\n"
+            "recs = [dict(boxes=np.asarray(d['boxes'], float).reshape(-1, 4), cls=np.asarray(d['cls'], int)) for d in dev]\n")
+    if method == "imprint":
+        src = "\n\n".join(inspect.getsource(f) for f in (class_stats, imprint_rows, write_rows))
+        call = (f"stats = class_stats(feats, geos, recs, {ids}, yc.strides(model), yc.cell_labels)\n"
+                f"write_rows(model, imprint_rows(stats, {ids}), yc.cls_convs)\n")
+    elif method == "lda":
+        src = "\n\n".join(inspect.getsource(f) for f in (fisher_rows, write_rows))
+        call = f"write_rows(model, fisher_rows(feats, geos, recs, {ids}, yc.strides(model), yc.cell_labels), yc.cls_convs)\n"
+    else:
+        raise ValueError(method)
+    return consts + src + "\n\n" + head + call + f"print('{method}: wrote', len(feats), 'scales')\n"

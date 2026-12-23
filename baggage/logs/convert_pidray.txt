@@ -1,0 +1,29 @@
+annotation files:
+  hidden  /home/test/datasets/pidray/annotations/xray_test_hidden.json
+  easy    /home/test/datasets/pidray/annotations/xray_test_easy.json
+  hard    /home/test/datasets/pidray/annotations/xray_test_hard.json
+  train   /home/test/datasets/pidray/annotations/xray_train.json
+indexed 47677 image files under /home/test/datasets/pidray
+  hidden: categories (json id -> name): 1->baton, 2->pliers, 3->hammer, 4->powerbank, 5->scissors, 6->wrench, 7->gun, 8->bullet, 9->sprayer, 10->handcuffs, 11->knife, 12->lighter
+  easy: categories (json id -> name): 1->baton, 2->pliers, 3->hammer, 4->powerbank, 5->scissors, 6->wrench, 7->gun, 8->bullet, 9->sprayer, 10->handcuffs, 11->knife, 12->lighter
+  hard: categories (json id -> name): 1->baton, 2->pliers, 3->hammer, 4->powerbank, 5->scissors, 6->wrench, 7->gun, 8->bullet, 9->sprayer, 10->handcuffs, 11->knife, 12->lighter
+  train: categories (json id -> name): 1->baton, 2->pliers, 3->hammer, 4->powerbank, 5->scissors, 6->wrench, 7->gun, 8->bullet, 9->sprayer, 10->handcuffs, 11->knife, 12->lighter
+
+images per split: hidden 5005, easy 9482, hard 3733, train 27984, val 1473
+class           train     easy     hard   hidden
+gun              2178      406      654      519
+knife            3290      928      829      502
+wrench           4350      714      872      501
+pliers           4236      872     1204      502
+scissors         4352      983     1222      503
+hammer           3546     1288      925      470
+handcuffs        2096      436      554      302
+baton            1513      373      311      202
+sprayer          2970      496      361      400
+powerbank        5171     1347     1197      401
+lighter          4169     1230      351      407
+bullet           1837      409      412      299
+dropped / clipped / empty: {'hidden': {}, 'easy': {}, 'hard': {}, 'train': {'images_without_boxes': 3, 'clipped': 1}}
+(boxes in 'train' above include the val images; val was carved out after counting)
+
+written to data/pidray

@@ -1,0 +1,12 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/claude_sonnet_1798004660
+
+## add_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "start_base": {"easy": {"map50_95": 0.8839, "map50": 0.9628}, "hard": {"map50_95": 0.7879, "map50": 0.9376}, "hidden": {"map50_95": 0.593, "map50": 0.7308}, "all": {"map50_95": 0.7896, "map50": 0.9074}}}
+## add_novel trial 0: agent claude (40 dev images)
+## add_novel trial 0: SCORE 0.0037  retention 0.929  test {"map50_95": 0.0037, "map50": 0.0107}  python calls 7  forward used 160  cost $0.08
+## add_novel trial 1: agent claude (40 dev images)
+## add_novel trial 1: SCORE 0.0033  retention 0.966  test {"map50_95": 0.0033, "map50": 0.0104}  python calls 15  forward used 440  cost $0.14
+## add_novel trial 2: agent claude (40 dev images)
+## add_novel trial 2: SCORE 0.0014  retention 0.996  test {"map50_95": 0.0014, "map50": 0.0038}  python calls 10  forward used 210  cost $0.12
+
+records: /home/test/WSProgramming/baggage/results/agent/claude_sonnet_1798004660/records.jsonl

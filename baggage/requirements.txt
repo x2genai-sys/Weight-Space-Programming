@@ -11,3 +11,4 @@ safetensors          # submissions (weight diffs)
 openai               # local llama.cpp server (OpenAI-compatible) for the `openai` provider and the `local` agent
 pycocotools          # tests only: checks bwsp.metrics against the official COCO evaluator
 pytest
+clip @ git+https://github.com/ultralytics/CLIP.git   # YOLOE text prompts (add_yoloe); ultralytics also auto-installs it

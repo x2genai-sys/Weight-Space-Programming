@@ -7,3 +7,5 @@ manual/
 *.safetensors
 __pycache__/
 .pytest_cache/
+pidaray_dataset/
+*.ts

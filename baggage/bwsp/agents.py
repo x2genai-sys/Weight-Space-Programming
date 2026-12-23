@@ -169,6 +169,11 @@ def run_codex(prompt, work, a):
             "-c", f"mcp_servers.wsp.args={_toml_list(kc[1:])}",
             "-c", "mcp_servers.wsp.startup_timeout_sec=300",
             "-c", f"mcp_servers.wsp.tool_timeout_sec={a.call_timeout + 60}",
+            # `codex exec` has no one to ask: without this every MCP call is "user cancelled" (codex issues #24135,
+            # #29857; reproduced with codex-cli 0.146). Approving only our own kernel server; the sandbox flags are unchanged.
+            "-c", 'mcp_servers.wsp.default_tools_approval_mode="approve"',
+            "-c", 'mcp_servers.wsp.tools.python.approval_mode="approve"',
+            "-c", 'mcp_servers.wsp.tools.submit.approval_mode="approve"',
             "-"]
         try:
             rc, out, err = run_killable(cmd, prompt, cwd, codex_env(make_codex_home(d)), a.session_timeout)

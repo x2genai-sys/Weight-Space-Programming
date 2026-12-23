@@ -1,7 +1,8 @@
-# bwsp commands, in run order
+# bwsp commands: round 2 (2026-12-23)
 
-Run everything from `~/WSProgramming/baggage` with the bwsp venv active. Each command saves its console output to `logs/` with
-`tee`; results go to `results/<form>/<run>/records.jsonl`. Steps marked **(free)** make no LLM calls.
+Run from `~/WSProgramming/baggage` with the venv active. Every command saves its console output to `logs/` with `tee`; results go
+to `results/<form>/<run>/records.jsonl`. **(free)** = no LLM calls. Round 1 (setup, data, reference training, provider checks,
+first baselines and pilots) is done; its logs are in `logs/`. What round 1 showed and what changed: `LITERATURE.md`.
 
 ```bash
 cd ~/WSProgramming/baggage
@@ -9,107 +10,56 @@ source ~/venvs/bwsp/bin/activate
 mkdir -p logs
 ```
 
-## 0. Put the code on its own branch (once)
+## What changed since round 1
 
-The repo root is `~/WSProgramming`. Add only `baggage/`: the untracked Stage A files (`wsp_stage_a/logs/c_*.txt`,
-`wsp_stage_a/results/c_checks/`) are not part of this change. Data, weights (`*.pt`), caches and results are excluded by
-`baggage/.gitignore`.
+| change | why |
+|---|---|
+| new task `relearn_novel`: `full12` with the 4 novel rows erased | `add_novel`/`add_coco` cannot be done by row edits (gradient rows < 0.01); here a row edit can work (gradient rows 0.18, intact 0.46) |
+| new task `add_yoloe`: open-vocabulary YOLOE-11s, rows from text prompts | industrial open-vocabulary route; visual prompts (0.033) beat text (0.010) and gradient rows (0.020) |
+| new baselines `lda` (Fisher rows, no gradients, via the kernel), `vprompt` (YOLOE visual prompts) | `imprint` breaks the base classes (retention 0.12-0.52); `lda` keeps them (0.999-1.000) |
+| new reference `finetune` (USES GRADIENTS: ultralytics fine-tune of the whole model on the dev images) | the ceiling for the data. Its value depends on the recipe (see the table below) |
+| Codex agent: `default_tools_approval_mode="approve"` for the kernel server | round 1: every Codex MCP call was "user cancelled" (codex issue #24135/#29857); verified fixed |
+| agent prompt v2: hand-written optimisers (own gradient + Adam/SGD steps) count as gradient training; audit flag `manual optimiser`; kernel warns 5 calls before the limit if nothing is submitted | Sonnet trial 0 wrote a manual Adam loop; the local model used all 60 calls without submitting |
+| text prompt v2: per-channel tables, rows as `{"channel": weight}` (missing = 0) | round 1: Sonnet/Codex replies had 78-90 numbers instead of 80, so most attempts were invalid |
+| `yolo_core.raw_forward` drops mask coefficients | YOLOE checkpoints are segment models |
+
+Smoke numbers (300 images per test split, `--test-limit 300`; **do not mix with full-test numbers**):
+
+| task | none | imprint | lda | vprompt | gradlinear (grad) | finetune (grad) | intact |
+|---|---|---|---|---|---|---|---|
+| `add_novel` | 0 | 0.0004* | 0.0010 (ret 1.00) | - | 0.0044* | 0.067 (ret 0.36) / 0.020 kept rows (ret 0.76) | - |
+| `relearn_novel` | 0 | 0.053 (ret 0.52) | 0.056 (ret 1.00) | - | 0.176 (ret 0.99) | 0.251 (ret 0.30) / 0.172 kept rows (ret 0.81) | 0.456 |
+| `add_yoloe` | 0.010 | 0.003 | 0.002 | **0.033** | 0.020 | n/a | - |
+
+\* round 1, full test. Read `relearn_novel` as: an LLM that beats `lda` (0.056) while keeping retention ~1 has done
+something no closed-form baseline here does; `gradlinear` (0.18) is what gradients reach with the same rows and data.
+
+## 1. Commit round 2 (once)
 
 ```bash
 cd ~/WSProgramming
-git switch -c baggage-wsp
-git add baggage/
-git status                      # check: only baggage/ files staged, no *.pt, no data/
-git commit -m "Add bwsp: weight-space programming for X-ray baggage threat detection (phase 1, YOLO)"
+git status --short baggage/            # expect: modified bwsp/*.py, tests, README, commands.md, .gitignore, requirements; new
+                                       # bwsp/yoloe.py, LITERATURE.md; untracked logs/ (your round-1 logs: add them if you want)
+git add baggage/bwsp baggage/tests baggage/README.md baggage/commands.md baggage/LITERATURE.md baggage/.gitignore baggage/requirements.txt
+git commit -m "bwsp round 2: relearn_novel and add_yoloe tasks, lda/vprompt/finetune baselines, codex MCP approval fix, prompt v2"
 cd baggage
 ```
 
-## 1. Environment and checks (free)
-
-The venv already exists on this machine. To rebuild it elsewhere:
+## 2. Checks (free, except one tiny Codex call)
 
 ```bash
-uv venv --python 3.12 ~/venvs/bwsp
-UV_HTTP_TIMEOUT=900 uv pip install --python ~/venvs/bwsp/bin/python -r requirements.txt
+python -m pytest -q tests 2>&1 | tee logs/tests_r2.txt                          # want: 39 passed
+python -m bwsp.run_agent --check-sandbox 2>&1 | tee logs/check_sandbox_r2.txt   # want: SANDBOX OK
 ```
 
-`requirements.txt` pins torch 2.11.0: the 2.16 wheel (CUDA 13.2) segfaults on CUDA init on this WSL machine.
+Local server: round 1's "qwen3-coder" runs were really served by `qwen4-35b-a3b-uncensored` (see `session.model_ids`). Check
+what the server serves **before** every local run, and name the run after it:
 
 ```bash
-python -c "import torch; print(torch.__version__, torch.cuda.is_available())"   # want: 2.11.0+cu130 True
-python -m pytest -q tests 2>&1 | tee logs/tests.txt                              # want: 35 passed
-python -m bwsp.run_agent --check-sandbox 2>&1 | tee logs/check_sandbox.txt       # want: SANDBOX OK, cuda available: True
+curl -s http://127.0.0.1:8000/v1/models | python -m json.tool | grep '"id"'
 ```
 
-`yolo11n.pt` (COCO weights) is already in this folder; ultralytics downloads it again if it is missing.
-
-## 2. Data: PIDray (academic, non-commercial use only)
-
-1. Download from the dataset page, github.com/bywang2018/security-dataset (Google Drive or Baidu links in its README).
-2. Extract it, e.g. to `~/datasets/pidray`.
-3. Convert:
-
-```bash
-python -m bwsp.convert_pidray --src ~/datasets/pidray --out data/pidray 2>&1 | tee logs/convert_pidray.txt
-```
-
-Check the printed output before going on:
-- the four annotation files it picked (train / easy / hard / hidden);
-- the "json id -> name" line of each split (categories are matched by name; an unknown name stops the run);
-- the per-class box table and the dropped / clipped counts (also in `data/pidray/conversion_report.json`).
-
-Expected sizes from the PIDray README: 29,457 train images (the converter moves 5% of them to `val`) and 18,220 test images
-over easy + hard + hidden.
-
-If the split names cannot be told from the file names, name the files yourself:
-
-```bash
-python -m bwsp.convert_pidray --src ~/datasets/pidray --out data/pidray \
-  --split train=<path>.json --split easy=<path>.json --split hard=<path>.json --split hidden=<path>.json
-```
-
-## 3. Reference detectors (gradient training; setup only, a few GPU hours)
-
-```bash
-python -m bwsp.train_refs --which base8  --epochs 50 2>&1 | tee logs/train_base8.txt    # -> refs/base8.pt  (start of add_novel)
-python -m bwsp.train_refs --which full12 --epochs 50 2>&1 | tee logs/train_full12.txt   # -> refs/full12.pt (clean model, repair_*)
-```
-
-Cross-check our evaluator against ultralytics' own `val` on the same images. They will not match exactly (different
-interpolation and batching), but they should be close; a large gap means a pipeline bug, so stop and look:
-
-```bash
-python -m bwsp.train_refs --crosscheck refs/full12.pt --split easy --limit 500 2>&1 | tee logs/crosscheck_full12_easy.txt
-python -m bwsp.train_refs --crosscheck refs/full12.pt --split hard --limit 500 2>&1 | tee logs/crosscheck_full12_hard.txt
-```
-
-## 4. Providers (each check makes two tiny calls)
-
-Claude (subscription login, as in Stage A):
-
-```bash
-python -m bwsp.check_providers --provider claude-cli --model sonnet 2>&1 | tee logs/check_claude_sonnet.txt
-python -m bwsp.check_providers --provider claude-cli --model opus   2>&1 | tee logs/check_claude_opus.txt
-```
-
-Want: `READY`, tools probe `NONE`, and the model ids in the provenance. Then confirm on claude.ai (Settings, Usage) that the
-calls landed on the subscription.
-
-Codex (ChatGPT login). It is **not logged in** yet:
-
-```bash
-codex login                                                    # once, with your ChatGPT account
-codex login status                                             # want: logged in
-ls -la ~/.codex/auth.json                                      # bwsp links this file into a temporary CODEX_HOME
-python -m bwsp.check_providers --provider codex 2>&1 | tee logs/check_codex.txt
-```
-
-Want: `READY`, tools probe `NONE` (bwsp turns Codex's shell and other extras off), no shell commands, and a real OpenAI model
-name. If the probe lists tools, compare `CODEX_DISABLE` in `bwsp/llm.py` with `codex features list` (feature names change
-between Codex versions). Check your ChatGPT usage page afterwards.
-
-Local llama.cpp (start the server in a second terminal; `--jinja` is needed for tool calls). It shares the GPU with the
-kernel, so mind VRAM:
+To run Qwen3-Coder as planned (second terminal; it shares the 24 GB GPU with the kernel, round 1 had ~5 GB left):
 
 ```bash
 cd ~/llama.cpp
@@ -117,78 +67,89 @@ cd ~/llama.cpp
   -ngl 999 -c 65536 --jinja --host 127.0.0.1 --port 8000
 ```
 
+## 3. Baselines on the full test sets (free; a few GPU hours in all)
+
+The first `add_yoloe` command downloads `yoloe-11s-seg.pt` and the 572 MB MobileCLIP text encoder into `refs/yoloe/` (already
+there on this machine) and caches the start model as `refs/yoloe_text.pt`.
+
 ```bash
-python -m bwsp.check_providers --provider openai --base-url http://127.0.0.1:8000/v1 2>&1 | tee logs/check_local.txt
+python -m bwsp.run_agent --references        --tasks relearn_novel add_yoloe 2>&1 | tee logs/references_r2.txt
+python -m bwsp.run_agent --agent oracle      --tasks relearn_novel           2>&1 | tee logs/agent_oracle_relearn.txt     # want: of_intact 1.000
+python -m bwsp.run_agent --agent none        --tasks relearn_novel add_yoloe 2>&1 | tee logs/agent_none_r2.txt
+python -m bwsp.run_agent --agent imprint     --tasks relearn_novel add_yoloe 2>&1 | tee logs/agent_imprint_r2.txt
+python -m bwsp.run_agent --agent lda         --tasks relearn_novel add_yoloe add_novel add_coco 2>&1 | tee logs/agent_lda.txt
+python -m bwsp.run_agent --agent vprompt     --tasks add_yoloe               2>&1 | tee logs/agent_vprompt.txt
+python -m bwsp.run_agent --agent gradlinear  --tasks relearn_novel add_yoloe 2>&1 | tee logs/agent_gradlinear_r2.txt
+python -m bwsp.run_agent --agent finetune    --tasks relearn_novel add_novel add_coco 2>&1 | tee logs/agent_finetune.txt
+python -m bwsp.run_agent --agent finetune --ft-keep-head --tasks relearn_novel add_novel 2>&1 | tee logs/agent_finetune_keep.txt
+python -m bwsp.run_text  --provider mock     --tasks relearn_novel --trials 1 2>&1 | tee logs/text_mock_r2.txt         # must equal imprint
 ```
 
-## 5. Baselines first (free). Do these before any LLM run
+Checks: `oracle` gives `of_intact 1.000`; `lda` retention ~1.0; `text_mock_r2` equals the `imprint` score of the same task.
 
-Fill a table with these first: it shows what an LLM has to beat. `--test-limit` is not used here, so every test image counts.
+## 4. Agent form, round 2 (main experiment). Pilot first, then 3 trials
+
+Main task `relearn_novel`. One pilot per provider; after each, check `ledger.flags` (want none, or read the code if
+`manual optimiser` shows), `tensors_changed`, `note`, and for Codex `mcp_calls` > 0 with no `user cancelled` in
+`results/agent/<run>/<task>_t0/codex_events.jsonl`, and `codex_commands` empty.
 
 ```bash
-python -m bwsp.run_agent --references --tasks add_novel add_coco repair_swap repair_scale repair_noise 2>&1 | tee logs/references.txt
-python -m bwsp.run_agent --agent none       --tasks add_novel add_coco 2>&1 | tee logs/agent_none.txt
-python -m bwsp.run_agent --agent imprint    --tasks add_novel add_coco 2>&1 | tee logs/agent_imprint.txt
-python -m bwsp.run_agent --agent gradlinear --tasks add_novel add_coco 2>&1 | tee logs/agent_gradlinear.txt
-python -m bwsp.run_agent --agent oracle     --tasks repair_swap repair_scale repair_noise 2>&1 | tee logs/agent_oracle.txt   # want: SCORE 1.0000
-python -m bwsp.run_agent --agent none       --tasks repair_swap repair_scale repair_noise 2>&1 | tee logs/agent_none_repair.txt  # want: SCORE 0.0000
-python -m bwsp.run_text  --provider mock    --tasks add_novel add_coco --trials 1 2>&1 | tee logs/text_mock.txt   # must equal imprint
+python -m bwsp.run_agent --agent codex                --tasks relearn_novel --trials 1 2>&1 | tee logs/agent_codex_pilot_r2.txt
+python -m bwsp.run_agent --agent claude --model sonnet --tasks relearn_novel --trials 1 2>&1 | tee logs/agent_claude_sonnet_pilot_r2.txt
+python -m bwsp.run_agent --agent local --base-url http://127.0.0.1:8000/v1 --model qwen3-coder --tasks relearn_novel --trials 1 \
+  2>&1 | tee logs/agent_local_pilot_r2.txt
 ```
 
-Checks:
-- `none` on `add_*` is 0 and `oracle` on `repair_*` is 1.0: otherwise the scorer is wrong.
-- The `text_mock` score must equal the `imprint` score of the same task (same statistics, same rows).
-- `add_novel` retention for `none` and `imprint`: should be about 1.0 (imprinting does not touch the base rows).
-- If `imprint` is already close to `gradlinear`, the task is too easy to show anything about the LLM; say so.
-
-## 6. LLM runs: one cheap trial first, then the full runs
-
-The agent form (main experiment). One trial per provider first, to check end to end and cost:
+Full runs (same budgets for every model: 2,000 forward units, 60 python calls):
 
 ```bash
-python -m bwsp.run_agent --agent claude --model sonnet --tasks add_novel --trials 1 2>&1 | tee logs/agent_claude_sonnet_pilot.txt
-python -m bwsp.run_agent --agent codex                --tasks add_novel --trials 1 2>&1 | tee logs/agent_codex_pilot.txt
-python -m bwsp.run_agent --agent local --base-url http://127.0.0.1:8000/v1 --model qwen3-coder --tasks add_novel --trials 1 2>&1 | tee logs/agent_local_pilot.txt
+for T in relearn_novel add_yoloe; do
+  python -m bwsp.run_agent --agent claude --model sonnet --tasks $T --trials 3 2>&1 | tee logs/agent_claude_sonnet_$T.txt
+  python -m bwsp.run_agent --agent claude --model opus   --tasks $T --trials 3 2>&1 | tee logs/agent_claude_opus_$T.txt
+  python -m bwsp.run_agent --agent codex                 --tasks $T --trials 3 2>&1 | tee logs/agent_codex_$T.txt
+  python -m bwsp.run_agent --agent local --base-url http://127.0.0.1:8000/v1 --model qwen3-coder --tasks $T --trials 3 \
+    2>&1 | tee logs/agent_local_$T.txt
+done
 ```
 
-After each pilot, open `results/agent/<run>/records.jsonl` and check `ledger` (python calls, forward used, audit flags),
-`session.model_ids`, `tensors_changed`, `note` (no submission / invalid submission), and for codex `codex_commands` (want
-empty) and `mcp_calls` (want > 0). Keep `--keep-work` on a pilot if you want to inspect the submission.
-
-Full runs (3 trials each):
+Repair tasks (never run with an LLM yet; `oracle` = 1.0 and `none` = 0.0 are in round-1 logs):
 
 ```bash
-python -m bwsp.run_agent --agent claude --model sonnet --tasks add_novel --trials 3 2>&1 | tee logs/agent_claude_sonnet.txt
-python -m bwsp.run_agent --agent claude --model opus   --tasks add_novel --trials 3 2>&1 | tee logs/agent_claude_opus.txt
-python -m bwsp.run_agent --agent codex                 --tasks add_novel --trials 3 2>&1 | tee logs/agent_codex.txt
-python -m bwsp.run_agent --agent local --base-url http://127.0.0.1:8000/v1 --model qwen3-coder --tasks add_novel --trials 3 2>&1 | tee logs/agent_local.txt
+python -m bwsp.run_agent --agent claude --model sonnet --tasks repair_swap repair_scale repair_noise --trials 3 2>&1 | tee logs/agent_claude_sonnet_repair.txt
+python -m bwsp.run_agent --agent codex                 --tasks repair_swap repair_scale repair_noise --trials 3 2>&1 | tee logs/agent_codex_repair.txt
 ```
 
-Then the same for `add_coco` and the `repair_*` tasks (`--tasks repair_swap repair_scale repair_noise`).
-
-The text form (cheaper, same for all providers). Zero-shot, then with 4 rounds of dev feedback:
+Optional, the hard tasks (they now measure whether an agent can edit *features*: rows alone stay < 0.01):
 
 ```bash
-python -m bwsp.run_text --provider claude-cli --model sonnet --tasks add_novel --rounds 1 --trials 3 2>&1 | tee logs/text_sonnet_r1.txt
-python -m bwsp.run_text --provider claude-cli --model sonnet --tasks add_novel --rounds 4 --trials 3 2>&1 | tee logs/text_sonnet_r4.txt
-python -m bwsp.run_text --provider codex                     --tasks add_novel --rounds 1 --trials 3 2>&1 | tee logs/text_codex_r1.txt
-python -m bwsp.run_text --provider openai --base-url http://127.0.0.1:8000/v1 --tasks add_novel --rounds 1 --trials 3 2>&1 | tee logs/text_local_r1.txt
+python -m bwsp.run_agent --agent claude --model opus --tasks add_novel --trials 3 2>&1 | tee logs/agent_claude_opus_add_novel_r2.txt
 ```
 
-## 7. Collect the headline numbers
+## 5. Text form v2 (cheaper)
 
 ```bash
-grep -h "SCORE" logs/agent_*.txt
-grep -h "^## .*mean over" logs/text_*.txt
+python -m bwsp.run_text --provider claude-cli --model sonnet --tasks relearn_novel --rounds 1 --trials 3 2>&1 | tee logs/text_sonnet_relearn_r1.txt
+python -m bwsp.run_text --provider claude-cli --model sonnet --tasks relearn_novel --rounds 4 --trials 3 2>&1 | tee logs/text_sonnet_relearn_r4.txt
+python -m bwsp.run_text --provider codex                     --tasks relearn_novel --rounds 4 --trials 3 2>&1 | tee logs/text_codex_relearn_r4.txt
+python -m bwsp.run_text --provider openai --base-url http://127.0.0.1:8000/v1 --max-tokens 32000 \
+  --tasks relearn_novel --rounds 1 --trials 3 2>&1 | tee logs/text_local_relearn_r1.txt
+```
+
+Round-1 local text replies hit the 16k-token cap (a thinking model); `--max-tokens 32000` needs a server context (`-c`) that
+fits prompt + reply.
+
+## 6. Collect
+
+```bash
+grep -h "SCORE" logs/agent_*r2*.txt logs/agent_*relearn*.txt logs/agent_*add_yoloe*.txt logs/agent_lda.txt logs/agent_vprompt.txt logs/agent_finetune*.txt
+grep -h "^## .*mean over" logs/text_*relearn*.txt
+grep -h "AUDIT" logs/agent_*.txt                     # read the flagged code in results/agent/<run>/<task>_t*/ledger.jsonl
 ```
 
 ## Notes
 
-- **Interrupted run:** text runs resume from the response cache (`.bwsp_cache`); re-run the same command. Agent sessions are
-  not cached: an interrupted trial is simply rerun.
-- **Fresh samples:** use `--first-trial N` (agent and text) or a different `--cache-dir` (text).
-- **Quicker scoring while debugging:** `--test-limit 500` uses a fixed 500-image subset per test split. Do not mix such
-  numbers with full-test numbers in one table.
-- **Budgets:** agent defaults are 2,000 forward units (images) and 60 python calls; change with `--forward-budget` /
-  `--max-tool-calls`, and use the same values for every model you compare.
-- **Dev data:** `--k 10` images per target class from PIDray train, `--dev-seed 0`. Keep them fixed across models.
+- Agent runs are scored on all test images (~18k), as in round 1. `--test-limit 300` is for debugging only.
+- Prompt versions: agent and text are both `prompt_version` 2 in the records now; round-1 records are version 1. Do not pool them.
+- `finetune` uses ultralytics' augmentation and 100 epochs (`--ft-epochs`); `--ft-freeze 22` trains only the head.
+- Not done yet (see `LITERATURE.md`): threat-free images (SIXray negatives) for false-alarm metrics; a scanner-shift task with
+  AdaBN as its baseline; RAXO-style prototypes for `add_yoloe`; an OpenEvolve-style outer loop.

@@ -52,7 +52,7 @@ def claude_env() -> dict:
 CODEX_DISABLE = ("apps", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "computer_use", "goals", "hooks",
                  "image_generation", "in_app_browser", "multi_agent", "plugins", "remote_plugin", "plugin_sharing", "skill_search",
                  "skill_mcp_dependency_install", "tool_suggest", "memories", "personality", "workspace_dependencies",
-                 "shell_tool", "unified_exec")
+                 "shell_tool", "unified_exec", "code_mode_host", "shell_snapshot", "request_permissions_tool")
 
 
 def codex_auth_file() -> str:

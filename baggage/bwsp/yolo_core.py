@@ -96,7 +96,9 @@ def raw_forward(model, x: torch.Tensor) -> torch.Tensor:
         out = out.get("one2many", out.get("pred", next(iter(out.values()))))
         if isinstance(out, (list, tuple)):
             out = out[0]
-    return out
+    if isinstance(out, (list, tuple)):    # segment heads (e.g. YOLOE-seg): ((B, 4 + nc + nm, A), protos)
+        out = out[0]
+    return out[:, :4 + detect_head(model).nc]   # drop mask coefficients, if any
 
 
 def nms(pred: torch.Tensor, conf: float = CONF, iou: float = NMS_IOU, max_det: int = MAX_DET, classes=None) -> list:

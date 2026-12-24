@@ -1,0 +1,12 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/codex_1798093329
+
+## relearn_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "clean": {"easy": {"map50_95": 0.4182, "map50": 0.5755}, "hard": {"map50_95": 0.5278, "map50": 0.6911}, "hidden": {"map50_95": 0.2919, "map50": 0.3843}, "all": {"map50_95": 0.4427, "map50": 0.5861}}, "start_base": {"easy": {"map50_95": 0.8921, "map50": 0.9626}, "hard": {"map50_95": 0.7893, "map50": 0.9396}, "hidden": {"map50_95": 0.5961, "map50": 0.7379}, "all": {"map50_95": 0.793, "map50": 0.9074}}}
+## relearn_novel trial 0: agent codex (40 dev images)
+## relearn_novel trial 0: SCORE 0.0000  retention 1.000  of_intact 0.000  test {"map50_95": 0.0, "map50": 0.0}  python calls 8  forward used 80  [no submission]
+## relearn_novel trial 1: agent codex (40 dev images)
+## relearn_novel trial 1: SCORE 0.0000  retention 1.000  of_intact 0.000  test {"map50_95": 0.0, "map50": 0.0}  python calls 10  forward used 81  [no submission]
+## relearn_novel trial 2: agent codex (40 dev images)
+## relearn_novel trial 2: SCORE 0.0000  retention 1.000  of_intact 0.000  test {"map50_95": 0.0, "map50": 0.0}  python calls 5  forward used 41  [no submission]
+
+records: /home/test/WSProgramming/baggage/results/agent/codex_1798093329/records.jsonl

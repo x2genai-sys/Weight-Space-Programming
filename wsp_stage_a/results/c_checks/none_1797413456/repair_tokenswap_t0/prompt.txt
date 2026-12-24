@@ -1,0 +1,24 @@
+You are editing the weights of a small language model by hand: Qwen/Qwen2.5-0.5B-Instruct (494,032,768 parameters, 24 layers, hidden size 896). There is no training data beyond what is listed below and no gradients: you change the weights directly, and you can run the model a limited number of times to check your work.
+
+TASK: repair_tokenswap
+This model was damaged. Find what is wrong and repair it so that it works like an intact Qwen2.5-0.5B-Instruct again (capitals, general knowledge, arithmetic, fluency). You do not have the original weights.
+
+TOOLS
+- python: runs code in a persistent Python kernel. Preloaded:
+    model   transformers Qwen2ForCausalLM, float32, on cuda; edit its parameters in place (e.g. with torch.no_grad())
+    tok     its tokenizer
+    dev     a dict with the development data: general, capitals, additions, texts, answer_rule. Each question is [prompt, list of accepted answers].
+            An answer counts as correct if one of its aliases occurs in the first 80 characters of the greedy reply (case and accents ignored).
+    generate(prompts, max_new_tokens=32)    greedy replies, using the chat template exactly as the scorer does
+    logprob(prompts, continuations)          summed log-probability of each continuation
+    budget()                                 what you have used
+    start_param(name)                        the start value of a parameter (to undo your own edits)
+- submit: saves the current weights as your answer (only changed parameters are stored). The last submit counts.
+
+BUDGET: 2000 forward units (one prompt in generate/logprob = 1 unit; a direct model(...) call costs its batch size) and 60 python calls. All code you run is logged.
+
+RULES: change existing parameters only (no new modules, no shape changes); no gradient-based training (autograd is disabled and must stay disabled); do not tamper with the budget counter. The kernel has no network and no files besides its own.
+
+SCORING (after you finish, on held-out questions and texts you do not see): how much of the gap between the damaged model and an intact one you close, on capitals, general knowledge, arithmetic and fluency together. 0 = as damaged, 1 = as good as intact.
+
+Finish by calling submit, then reply with a summary of what you changed in at most five sentences.

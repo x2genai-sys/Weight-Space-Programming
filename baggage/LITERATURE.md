@@ -57,3 +57,21 @@ Short, practical notes: what each source changed in `bwsp`, not a related-work s
   Fix used: `-c mcp_servers.wsp.default_tools_approval_mode="approve"` plus per-tool `approval_mode="approve"` (codex-cli
   0.146; verified with a stub server: cancelled without, executed with). The `--dangerously-bypass-approvals-and-sandbox`
   workaround is *not* used.
+
+## Round 3 (2026-12-24): the weight-space-programming papers and repos in `Related_WSP/`
+
+| source | what we took | where |
+|---|---|---|
+| **WeightCode** (arXiv 2611.25476) | the *program* is the result, not the weight diff: keep it and rerun it without the LLM on other data and networks (their reruns keep 83-110% of the gain, copied edits almost none) | `--agent replay` |
+| | successive programs: give the LLM an existing program to build on | `--guide program` |
+| | candidates are chosen on data other than the fitted examples, under a retention bound | technique 5 in `guide.py` |
+| **Edit-Ready Training** (arXiv 2611.26408) | LLM editors almost always make rank-one head edits; where the features do not separate a concept such edits stay weak (their Waterbirds 0.33-0.50, our `add_novel`) | technique 7; see "next" |
+| **WeightBench** | infrastructure failures are rerun, not scored; flagged runs are read by a person before use | void trials and audit list in `collect.py` |
+| **Sparks of WSP** and the `weight-space-programming` skill | an edit can remove an obstacle that hides an ability, it cannot add a missing one; cheap dense measurements first; confirm on items not used to choose | techniques 5, 7 |
+| `weightspace` | the same loop as our kernel (sandboxed Python, budget, checkpoints); nothing to add | - |
+
+Our own ledgers gave the most useful technique: positives chosen by the IoU of the *predicted box*, graded targets, flipped and
+transposed views, a prior from the working rows. It is the `ridge` baseline and techniques 1-3 of the guide.
+
+Next, not implemented: an edit-ready base detector. `add_novel` is hard because `base8` learned the novel objects as background;
+rehearsing row edits during base training (ERT) targets that, but needs a new training loop and changes the task's start model.

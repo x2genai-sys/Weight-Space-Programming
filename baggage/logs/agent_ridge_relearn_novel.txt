@@ -1,0 +1,11 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/ridge_1798099621
+
+## relearn_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "clean": {"easy": {"map50_95": 0.4182, "map50": 0.5755}, "hard": {"map50_95": 0.5278, "map50": 0.6911}, "hidden": {"map50_95": 0.2919, "map50": 0.3843}, "all": {"map50_95": 0.4427, "map50": 0.5861}}, "start_base": {"easy": {"map50_95": 0.8921, "map50": 0.9626}, "hard": {"map50_95": 0.7893, "map50": 0.9396}, "hidden": {"map50_95": 0.5961, "map50": 0.7379}, "all": {"map50_95": 0.793, "map50": 0.9074}}}
+## relearn_novel trial 0: agent ridge (40 dev images)
+  [kernel] ridge: wrote 3 scales; {'forward_used': 320, 'forward_budget': 2000, 'tool_calls': 1, 'max_tool_calls': 60}
+
+[budget: 320/2000 forward units, 1/60 tool calls]
+## relearn_novel trial 0: SCORE 0.3699  retention 1.000  of_intact 0.835  test {"map50_95": 0.3699, "map50": 0.501}  python calls 1  forward used 320
+
+records: /home/test/WSProgramming/baggage/results/agent/ridge_1798099621/records.jsonl

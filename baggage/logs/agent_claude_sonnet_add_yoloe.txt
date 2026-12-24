@@ -1,0 +1,28 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/claude_sonnet_1798025871
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/test/WSProgramming/baggage/bwsp/run_agent.py", line 286, in <module>
+    main()
+    ~~~~^^
+  File "/home/test/WSProgramming/baggage/bwsp/run_agent.py", line 212, in main
+    prep = T.prepare(task, cfg)
+  File "/home/test/WSProgramming/baggage/bwsp/tasks.py", line 210, in prepare
+    start, names = yoloe_start(cfg, ds_names)
+                   ~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/test/WSProgramming/baggage/bwsp/tasks.py", line 193, in yoloe_start
+    return load_model(path)
+  File "/home/test/WSProgramming/baggage/bwsp/tasks.py", line 94, in load_model
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+  File "/home/test/miniconda3/lib/python3.14/site-packages/torch/serialization.py", line 1610, in load
+    return _load(
+        opened_zipfile,
+    ...<3 lines>...
+        **pickle_load_args,
+    )
+  File "/home/test/miniconda3/lib/python3.14/site-packages/torch/serialization.py", line 2221, in _load
+    result = unpickler.load()
+  File "/home/test/miniconda3/lib/python3.14/site-packages/torch/serialization.py", line 2210, in find_class
+    return super().find_class(mod_name, name)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'ultralytics'

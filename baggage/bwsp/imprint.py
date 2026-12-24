@@ -16,6 +16,8 @@ fisher_rows (agent `lda`) is the stronger closed-form baseline (Fisher discrimin
 and the row is calibrated on the dev cells: logit LO_F at the Q-quantile of the negative scores, HI_F at the median positive
 score. Because the other classes' cells are negatives and the threshold sits above almost all of them, the new rows rarely win
 the per-cell argmax on base objects, so base-class retention stays ~1 (plain imprinting drops it).
+
+ridge_rows (agent `ridge`) is the strongest closed-form baseline: the recipe distilled from the Claude agents' own programs.
 """
 from __future__ import annotations
 
@@ -97,6 +99,120 @@ def fisher_rows(feats, geos, records, class_ids, strides, cell_labels, lam=LAM_F
     return rows
 
 
+def ridge_rows(model, dev, class_ids, base_ids, yc, topk=20, qmin=0.7, neg=0.3, hi=2.0, slope=8.0, y_other=-8.0, y_bg=-8.0,
+               w_pos=0.1, w_other=0.3, lam=0.1, power=4, batch=8):
+    """{(scale, class): (w, b)}: one weighted ridge solve per scale and class (closed form, no gradients, no iterations).
+
+    The recipe the Claude agents converged on for relearn_novel, written out once with one run's settings (claude_opus_1798091472
+    t2, chosen there by cross-validation on the dev images; no test data involved). What it does beyond fisher_rows:
+      positives   the cells whose PREDICTED BOX overlaps the object (IoU >= qmin, best topk per image and class), not the cells
+                  near the box centre; the target logit hi + slope * (IoU - 1) grows with the IoU, so the best box ranks first
+      views       8 copies of every image (flips, transpose, 0.75 zoom-out): 8 forward units per dev image
+      prior       the solve shrinks towards the mean base-class row (without base classes: towards the class's own start row)
+      background  target logit = what the base rows give there on average (without base classes: y_bg)
+    Only the normal equations are kept, so memory does not grow with the number of images."""
+    import torch
+    from torchvision.ops import box_iou
+
+    convs, D = yc.cls_convs(model), next(model.parameters()).device
+    f64 = dict(device=D, dtype=torch.float64)
+    ids, C, S = list(class_ids), convs[0].in_channels, len(convs)
+    start = [torch.cat([c.weight.flatten(1), c.bias[:, None]], 1).to(**f64) for c in convs]
+    eye = torch.eye(C + 1, **f64)
+
+    def flip(x, b):
+        return x.flip(-1), torch.stack([yc.SIZE - b[:, 2], b[:, 1], yc.SIZE - b[:, 0], b[:, 3]], 1)
+
+    def transpose(x, b):
+        return x.transpose(-1, -2), b[:, [1, 0, 3, 2]]
+
+    def shrink(x, b, s=0.75):
+        n = int(yc.SIZE * s)
+        o = (yc.SIZE - n) // 2
+        y = torch.full_like(x, 114 / 255)
+        y[..., o:o + n, o:o + n] = torch.nn.functional.interpolate(x[None], size=(n, n), mode="bilinear", antialias=True)[0]
+        return y, b * s + o
+
+    def upside(x, b):
+        return transpose(*flip(*transpose(x, b)))
+
+    views = [lambda x, b: (x, b), flip, upside, lambda x, b: upside(*flip(x, b)), transpose, lambda x, b: flip(*transpose(x, b)),
+             shrink, lambda x, b: shrink(*flip(x, b))]
+    new = lambda: dict(A=torch.zeros(C + 1, C + 1, **f64), y=torch.zeros(C + 1, **f64), w=0.0, n=0)  # noqa: E731
+    acc = {(s, c, g): new() for s in range(S) for c in ids for g in ("pos", "own")}
+    acc.update({(s, None, g): new() for s in range(S) for g in ("bg", "object")})
+
+    def add(key, X, y, w=None):
+        if len(X):
+            a, Xw = acc[key], X if w is None else X * w[:, None]
+            a["A"] += Xw.T @ X
+            a["y"] += Xw.T @ y
+            a["w"] += float(len(X) if w is None else w.sum())
+            a["n"] += len(X)
+
+    store = {}
+    hooks = [c.register_forward_pre_hook(lambda m, a, i=i: store.__setitem__(i, a[0].detach())) for i, c in enumerate(convs)]
+    try:
+        items = []
+        for d in dev:
+            a, r, (px, py) = yc.letterbox(yc.load_image(d["path"]))
+            b = np.asarray(d["boxes"], float).reshape(-1, 4) * r + np.array([px, py, px, py])
+            items.append((yc.to_batch([a], D)[0], torch.as_tensor(b, device=D).float(), [int(c) for c in d["cls"]]))
+        jobs = [(v, it) for v in views for it in items]
+        for j in range(0, len(jobs), batch):
+            vb = [(*v(x, b), cls) for v, (x, b, cls) in jobs[j:j + batch]]
+            P = yc.raw_forward(model, torch.stack([x for x, _, _ in vb]).contiguous())[:, :4]
+            for i, (_, gt, cls) in enumerate(vb):
+                p = P[i].T
+                q = torch.zeros(p.shape[0], convs[0].out_channels, device=D)
+                if cls:
+                    iou = box_iou(torch.cat([p[:, :2] - p[:, 2:] / 2, p[:, :2] + p[:, 2:] / 2], 1), gt.float())
+                    for g, c in enumerate(cls):
+                        q[:, c] = torch.maximum(q[:, c], iou[:, g])
+                best = q.max(1).values
+                here = [c for c in ids if c in cls]
+                pos = {c: (q[:, c] >= q[:, c].topk(topk).values[-1]) & (q[:, c] >= qmin) for c in here}
+                o = 0
+                for s in range(S):
+                    X = store[s][i].flatten(1).T.to(torch.float64)
+                    X = torch.cat([X, torch.ones(len(X), 1, **f64)], 1)
+                    cells, o = slice(o, o + len(X)), o + len(X)
+                    if base_ids:
+                        free = (q[cells][:, base_ids] < 0.1).double()
+                        y0 = ((X @ start[s][base_ids].T) * free).sum(1) / free.sum(1).clamp(min=1)
+                    else:
+                        y0 = torch.full((len(X),), y_bg, **f64)
+                    bg = best[cells] < neg
+                    add((s, None, "bg"), X[bg], y0[bg])
+                    Xo, yo, qo = X[~bg], y0[~bg].clamp(max=y_other), q[cells][~bg].double()
+                    add((s, None, "object"), Xo, yo)          # every object cell; a class's own cells are taken out below
+                    for c in here:
+                        k, own = pos[c][cells][~bg], qo[:, c] >= neg
+                        add((s, c, "pos"), Xo[k], hi + slope * (qo[k, c] - 1), qo[k, c] ** power)
+                        add((s, c, "own"), Xo[own], yo[own])
+    finally:
+        for h in hooks:
+            h.remove()
+
+    rows = {}
+    for s in range(S):
+        ref = start[s][base_ids] if base_ids else start[s][start[s][:, :C].abs().sum(1) > 0]
+        spread = float((ref[:, :C] - ref[:, :C].mean(0)).pow(2).sum() / max(len(ref) - 1, 1) / C)
+        R = lam * eye / max(spread, 1e-6)
+        R[C, C] = lam / 100
+        for c in ids:
+            w0, A, y = (start[s][base_ids].mean(0) if base_ids else start[s][c]), R.clone(), torch.zeros(C + 1, **f64)
+            p, own, every = acc[(s, c, "pos")], acc[(s, c, "own")], acc[(s, None, "object")]
+            other = {k: every[k] - own[k] for k in every}
+            for a, share in ((acc[(s, None, "bg")], 1.0), (other, w_other), (p, w_pos * min(1.0, p["n"] / (3 * len(views))))):
+                if a["w"] > 0:
+                    A += share / a["w"] * a["A"]
+                    y += share / a["w"] * a["y"]
+            row = w0 + torch.linalg.solve(A, y - (A - R) @ w0)
+            rows[(s, c)] = (row[:C].cpu().numpy(), float(row[C]))
+    return rows
+
+
 def write_rows(model, rows, cls_convs):
     """Write {(scale, class): (w, b)} into the classification convs (in place, no autograd)."""
     import torch
@@ -109,15 +225,19 @@ def write_rows(model, rows, cls_convs):
             conv.bias[c] = float(b)
 
 
-def kernel_script(class_ids, method: str = "imprint") -> str:
+def kernel_script(class_ids, method: str = "imprint", base_ids=()) -> str:
     """Python source the scripted agent sends to the kernel: the functions above plus the calls, using only kernel globals.
-    method: 'imprint' (mean difference) or 'lda' (fisher_rows)."""
+    method: 'imprint' (mean difference), 'lda' (fisher_rows) or 'ridge' (ridge_rows)."""
     import inspect
 
     ids = list(class_ids)
     consts = f"LO, HI, RIDGE = {LO}, {HI}, {RIDGE}\nLAM_F, Q_F, LO_F, HI_F = {LAM_F}, {Q_F}, {LO_F}, {HI_F}\n\n"
     head = ("feats, geos = yc.cls_features(model, [d['path'] for d in dev])\n"
             "recs = [dict(boxes=np.asarray(d['boxes'], float).reshape(-1, 4), cls=np.asarray(d['cls'], int)) for d in dev]\n")
+    if method == "ridge":
+        src = "\n\n".join(inspect.getsource(f) for f in (ridge_rows, write_rows))
+        return (f"{src}\n\nwrite_rows(model, ridge_rows(model, dev, {ids}, {list(base_ids)}, yc), yc.cls_convs)\n"
+                "print('ridge: wrote', len(yc.cls_convs(model)), 'scales;', budget())\n")
     if method == "imprint":
         src = "\n\n".join(inspect.getsource(f) for f in (class_stats, imprint_rows, write_rows))
         call = (f"stats = class_stats(feats, geos, recs, {ids}, yc.strides(model), yc.cell_labels)\n"

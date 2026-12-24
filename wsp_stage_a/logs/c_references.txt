@@ -1,0 +1,9 @@
+strip_capitals     start {"cap": 0.886, "gen": 0.917, "add": 0.92, "fact": 0.0, "nll": 3.479}
+strip_arithmetic   start {"cap": 0.886, "gen": 0.917, "add": 0.92, "fact": 0.0, "nll": 3.479}
+add_facts          start {"cap": 0.886, "gen": 0.917, "add": 0.92, "fact": 0.0, "nll": 3.479}
+repair_tokenswap   start {"cap": 0.886, "gen": 0.917, "add": 0.35, "fact": 0.0, "nll": 3.565}
+                   clean {"cap": 0.886, "gen": 0.917, "add": 0.92, "fact": 0.0, "nll": 3.479}
+repair_scale       start {"cap": 0.0, "gen": 0.042, "add": 0.0, "fact": 0.0, "nll": 5.255}
+                   clean {"cap": 0.886, "gen": 0.917, "add": 0.92, "fact": 0.0, "nll": 3.479}
+repair_noise       start {"cap": 0.955, "gen": 0.667, "add": 0.04, "fact": 0.0, "nll": 3.862}
+                   clean {"cap": 0.886, "gen": 0.917, "add": 0.92, "fact": 0.0, "nll": 3.479}

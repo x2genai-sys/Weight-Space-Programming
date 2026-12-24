@@ -22,11 +22,15 @@ from .llm import Timeout, claude_env, codex_base_cmd, codex_env, make_codex_home
 GPU_DEVICES = ("/dev/dxg", "/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-uvm", "/dev/nvidia-uvm-tools", "/dev/nvidia-modeset")
 
 
-def sandbox_cmd(work: str, inner: list) -> list:
-    """bubblewrap: read-only system and Python install, the work dir writable at /work, no network, no home, GPU devices."""
+def sandbox_cmd(work: str, inner: list, die_with_parent: bool = True) -> list:
+    """bubblewrap: read-only system and Python install, the work dir writable at /work, no network, no home, GPU devices.
+
+    die_with_parent must be False when a multi-threaded program starts the sandbox (Codex): Linux sends the parent-death signal
+    when the *thread* that forked exits, and Codex starts MCP servers from short-lived worker threads, so the kernel was killed
+    seconds into every Codex run ("Transport closed"). Without it the kernel still ends when its stdin closes."""
     if not shutil.which("bwrap"):
         raise RuntimeError("bubblewrap is not installed (sudo apt install bubblewrap); refusing to run agent code unsandboxed")
-    cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session",
+    cmd = ["bwrap", "--unshare-all", *(["--die-with-parent"] if die_with_parent else []), "--new-session",
            "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
            "--symlink", "usr/bin", "/bin", "--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache",
            "--ro-bind", sys.base_prefix, sys.base_prefix, "--ro-bind", sys.prefix, sys.prefix,
@@ -43,9 +47,9 @@ def sandbox_cmd(work: str, inner: list) -> list:
     return cmd + inner
 
 
-def kernel_cmd(work: str, sandbox: bool = True) -> list:
+def kernel_cmd(work: str, sandbox: bool = True, die_with_parent: bool = True) -> list:
     if sandbox:
-        return sandbox_cmd(work, [sys.executable, "/work/kernel.py", "/work"])
+        return sandbox_cmd(work, [sys.executable, "/work/kernel.py", "/work"], die_with_parent)
     return [sys.executable, os.path.join(work, "kernel.py"), work]
 
 
@@ -127,6 +131,33 @@ def run_scripted(work, codes, sandbox=True, submit=True):
     return dict(result="scripted", outputs=outs)
 
 
+def program_steps(trial_dir):
+    """The kept program of an agent trial: its kernel calls in order, [(tool, code or None, failed originally)], from the ledger."""
+    with open(os.path.join(trial_dir, "ledger.jsonl")) as fh:
+        rows = [json.loads(l) for l in fh]
+    steps = [(r["tool"], r.get("code"), bool(r.get("error"))) for r in rows if r.get("tool") in ("python", "submit")]
+    if not any(t == "submit" for t, _, _ in steps):
+        raise ValueError(f"{trial_dir}: this trial never submitted, there is no program to rerun")
+    return steps
+
+
+def run_replay(work, trial_dir, sandbox=True):
+    """Rerun a kept program without the LLM (WeightCode, arXiv 2611.25476, Sec. 3.2): the same kernel calls, unchanged, on the
+    start model and dev images now in `work`, so every number is recomputed there. Calls that failed originally are sent too
+    (they may have defined things before failing); calls that fail only now are counted in new_errors."""
+    k = Kernel(kernel_cmd(work, sandbox))
+    new_errors, n = [], 0
+    try:
+        for tool, code, failed in program_steps(trial_dir):
+            text, err = k.call(tool, dict(code=code) if tool == "python" else None)
+            n += 1
+            if err and not failed:
+                new_errors.append(dict(step=n, error=text.strip()[-300:]))
+    finally:
+        k.close()
+    return dict(result=f"replay of {trial_dir}", program=os.path.abspath(trial_dir), steps=n, new_errors=new_errors)
+
+
 # ----------------------------------------------------------------- claude
 def run_claude(prompt, work, a):
     mcp = {"mcpServers": {"wsp": {"type": "stdio", "command": "bwrap", "args": kernel_cmd(work)[1:]}}}
@@ -159,7 +190,7 @@ def _toml_list(xs):
 
 
 def run_codex(prompt, work, a):
-    kc = kernel_cmd(work)
+    kc = kernel_cmd(work, die_with_parent=False)
     t0 = time.monotonic()
     with tempfile.TemporaryDirectory() as d:
         cwd = os.path.join(d, "cwd")
@@ -184,6 +215,7 @@ def run_codex(prompt, work, a):
         fh.write(out)
     return dict(result=ev["final"], returncode=rc, stderr=err[-4000:], wall_seconds=round(time.monotonic() - t0, 1),
                 codex_commands=ev["commands"], mcp_calls=ev["mcp_calls"], usage=ev["usage"], errors=ev["errors"],
+                infra_failure="kernel connection lost (Transport closed)" if "Transport closed" in out else None,
                 model_ids=ev["models"])
 
 

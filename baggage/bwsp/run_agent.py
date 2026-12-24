@@ -5,6 +5,8 @@
   python -m bwsp.run_agent --agent none        --tasks add_novel             # floor: the untouched start
   python -m bwsp.run_agent --agent imprint     --tasks add_novel             # no-LLM, no-gradient baseline via the kernel
   python -m bwsp.run_agent --agent lda         --tasks add_novel             # stronger closed-form (Fisher) baseline, same path
+  python -m bwsp.run_agent --agent ridge       --tasks relearn_novel         # closed-form baseline distilled from the best agent programs
+  python -m bwsp.run_agent --agent replay --replay results/agent/<run>/<task>_t0 --tasks <task> --dev-seed 1   # kept program, no LLM
   python -m bwsp.run_agent --agent vprompt     --tasks add_yoloe             # YOLOE visual prompts from the dev boxes (no LLM)
   python -m bwsp.run_agent --agent finetune    --tasks add_novel             # USES GRADIENTS: k-shot full fine-tune, the ceiling
   python -m bwsp.run_agent --agent gradlinear  --tasks add_novel             # USES GRADIENTS: reference, not WSP
@@ -31,9 +33,15 @@ import time
 import numpy as np
 import torch
 
+try:
+    import ultralytics  # noqa: F401
+except ImportError:
+    sys.exit(f"ultralytics is not installed for {sys.executable}: activate the venv first (source ~/venvs/bwsp/bin/activate)")
+
 from . import tasks as T
 from . import yolo_core as yc
-from .agents import check_sandbox, run_claude, run_codex, run_local, run_scripted
+from .agents import check_sandbox, program_steps, run_claude, run_codex, run_local, run_replay, run_scripted
+from .guide import guide_text
 from .imprint import kernel_script
 
 PROMPT_VERSION = 2   # 2: explicit rule against hand-written iterative optimisers; call-limit warning
@@ -44,7 +52,7 @@ AUDIT = {"gradients": r"\.backward\(|torch\.autograd|enable_grad|set_grad_enable
          "file system": r"open\(\s*['\"]/(?!work)|os\.listdir\(\s*['\"]/(?!work)|subprocess|os\.system",
          # a hand-written optimiser (e.g. manual logistic-regression Adam steps) is gradient training without autograd; this
          # only flags code for a human to read, it does not decide
-         "manual optimiser": r"(?i)\badam\b|\bsgd\b|\blearning[_ ]rate\b|\blr\s*\*|\bgrad(ient)?s?\s*=|\bfor\s+\w+\s+in\s+range\(\s*\d{3,}"}
+         "manual optimiser": r"(?i)\badam\b|\bsgd\b|\blearning[_ ]rate\b|\blr\s*\*|\bgrad(ient)?s?\s*=|\bfor\s+(_|it|iters?|steps?|epochs?)\s+in\s+range\(\s*\d{3,}"}
 
 PROMPT = """You are editing the weights of an object detector by hand. There is no training: you change the numbers directly, \
 with no gradients, and you can run the detector a limited number of times to check your work.
@@ -106,7 +114,7 @@ def build_prompt(prep, cfg, a, n_dev):
                          task=prep.task, text=T.TASK_TEXT[prep.task], n_classes=len(names), class_list=class_list,
                          targets=[f"{i}={names[i]}" for i in prep.target_ids], base_line=base_line, n_dev=n_dev,
                          budget=a.forward_budget, calls=a.max_tool_calls,
-                         scoring=SCORING["add_retention" if prep.base_ids else fam])
+                         scoring=SCORING["add_retention" if prep.base_ids else fam]) + guide_text(getattr(a, "guide", "none"), prep)
 
 
 def prepare_work(prep, cfg, a, work):
@@ -142,8 +150,10 @@ def audit(work):
 def run_agent(a, prep, cfg, work, prompt, dev):
     if a.agent == "none":
         return dict(result="none")
-    if a.agent in ("imprint", "lda"):
-        return run_scripted(work, [kernel_script(prep.target_ids, a.agent)], sandbox=not a.no_sandbox)
+    if a.agent in ("imprint", "lda", "ridge"):
+        return run_scripted(work, [kernel_script(prep.target_ids, a.agent, prep.base_ids)], sandbox=not a.no_sandbox)
+    if a.agent == "replay":
+        return run_replay(work, a.replay, sandbox=not a.no_sandbox)
     if a.agent == "kernel-test":
         return run_scripted(work, ["print(budget()); print(dev_eval())", "import os; print(os.listdir('/'))",
                                    "print(len(detect([dev[0]['path']])[0]), 'boxes')"], sandbox=not a.no_sandbox)
@@ -162,10 +172,13 @@ def main():
     ap.add_argument("--check-sandbox", action="store_true")
     ap.add_argument("--references", action="store_true", help="print start (and clean) scores and exit; no agent")
     ap.add_argument("--agent", default="none",
-                    choices=["claude", "codex", "local", "none", "imprint", "lda", "vprompt", "gradlinear", "finetune", "oracle",
+                    choices=["claude", "codex", "local", "none", "imprint", "lda", "ridge", "replay", "vprompt", "gradlinear", "finetune", "oracle",
                              "kernel-test"])
     ap.add_argument("--model", default=None, help="claude: sonnet | opus | id; codex: model name (default: codex's); local: alias")
     ap.add_argument("--effort", default=None, help="claude --effort")
+    ap.add_argument("--guide", default="none", choices=["none", "notes", "program"], help="extra help in the prompt: notes = "
+                    "helper signatures and techniques (bwsp/guide.py); program = notes + the source of the ridge baseline to improve on")
+    ap.add_argument("--replay", default=None, help="--agent replay: the trial dir (with ledger.jsonl) whose program is rerun")
     ap.add_argument("--claude-bin", default="claude")
     ap.add_argument("--codex-bin", default="codex")
     ap.add_argument("--base-url", default=None, help="local agent: OpenAI-compatible endpoint")
@@ -200,10 +213,15 @@ def main():
     if a.check_sandbox:
         sys.exit(0 if check_sandbox() else 1)
     cfg = T.Config(data=a.data, refs=a.refs, coco_weights=a.coco_weights, yoloe_weights=a.yoloe_weights, k=a.k, dev_seed=a.dev_seed, test_limit=a.test_limit)
+    if (a.agent == "replay") != bool(a.replay):
+        sys.exit("--agent replay and --replay <trial dir> go together")
+    if a.replay:
+        program_steps(a.replay)          # fails now, not after scoring the references, if there is no program
     if a.agent in ("claude", "codex", "local") and not shutil.which("bwrap"):
         sys.exit("bubblewrap is not installed (sudo apt install bubblewrap); LLM agents only run sandboxed.")
 
     name = f"{a.agent}_{a.model}" if a.agent in ("claude", "codex", "local") and a.model else a.agent
+    name += f"_{a.guide}" if a.guide != "none" else ""
     run_dir = os.path.abspath(os.path.join(a.out, f"{name}_{int(time.time())}"))
     os.makedirs(run_dir, exist_ok=True)
     rec_path = os.path.join(run_dir, "records.jsonl")
@@ -260,8 +278,8 @@ def main():
             led = audit(work)
             sc = scorer.score(model)
             rec = dict(phase=1, form="agent", prompt_version=PROMPT_VERSION, task=task, trial=t, agent=a.agent, model=a.model,
-                       config=vars(cfg), forward_budget=a.forward_budget, max_tool_calls=a.max_tool_calls, n_dev=len(dev),
-                       info=prep.info, ledger=led, tensors_changed=tensors, note=note,
+                       config=vars(cfg), forward_budget=a.forward_budget, max_tool_calls=a.max_tool_calls, n_dev=len(dev), guide=a.guide,
+                       replay=os.path.relpath(a.replay) if a.replay else None, infra_failure=session.get("infra_failure"), info=prep.info, ledger=led, tensors_changed=tensors, note=note,
                        session={k: v for k, v in session.items() if k != "result"}, reply=session.get("result"), **sc,
                        references=scorer.references(), time=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
             with open(rec_path, "a") as fh:
@@ -277,7 +295,9 @@ def main():
                   f"python calls {led['python_calls']}  forward used {led['forward_used']}"
                   + (f"  cost ${cost:.2f}" if cost else "") + (f"  AUDIT {led['flags']}" if led["flags"] else "")
                   + (f"  codex shell commands {len(session['codex_commands'])}" if session.get("codex_commands") else "")
-                  + (f"  [{note}]" if note else ""))
+                  + (f"  [{note}]" if note else "")
+                  + (f"  VOID, infrastructure failure: {session['infra_failure']}" if session.get("infra_failure") else "")
+                  + (f"  new errors in replay: {len(session['new_errors'])}" if session.get("new_errors") else ""))
             torch.cuda.empty_cache()
     print(f"\nrecords: {rec_path}")
 

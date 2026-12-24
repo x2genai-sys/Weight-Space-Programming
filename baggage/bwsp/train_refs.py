@@ -87,6 +87,7 @@ def main():
     ap.add_argument("--refs", default="refs")
     ap.add_argument("--init", default="yolo11n.pt", help="COCO-pretrained start for training")
     ap.add_argument("--epochs", type=int, default=50)
+    ap.add_argument("--seed", type=int, default=0, help="another seed (with another --refs) gives an independent network")
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--device", default="0")
@@ -106,7 +107,7 @@ def main():
     yml = os.path.join(a.data, "data.yaml") if a.which == "full12" else make_base8(a.data, a.data.rstrip("/") + "_base8")
     os.makedirs(a.refs, exist_ok=True)
     res = YOLO(a.init).train(data=os.path.abspath(yml), epochs=a.epochs, imgsz=640, batch=a.batch, workers=a.workers,
-                             device=a.device, seed=0, deterministic=True, project=os.path.abspath(os.path.join(a.refs, "runs")),
+                             device=a.device, seed=a.seed, deterministic=True, project=os.path.abspath(os.path.join(a.refs, "runs")),
                              name=a.which, exist_ok=True, plots=False)
     best = os.path.join(str(res.save_dir), "weights", "best.pt")
     shutil.copy(best, os.path.join(a.refs, f"{a.which}.pt"))

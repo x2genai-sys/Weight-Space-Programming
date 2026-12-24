@@ -26,6 +26,7 @@ SIZE = 640
 CONF = 0.001     # low threshold, as for mAP evaluation
 NMS_IOU = 0.7
 MAX_DET = 300
+LOAD_THREADS = 8
 
 
 # ----------------------------------------------------------------- images
@@ -53,6 +54,26 @@ def letterbox(img: np.ndarray, size: int = SIZE):
     left, right = int(round(dw - 0.1)), int(round(dw + 0.1))
     out = cv2.copyMakeBorder(img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114))
     return out, r, (left, top)
+
+
+def _load_boxed(im):
+    im = load_image(im) if isinstance(im, str) else im
+    return im.shape[:2], letterbox(im)
+
+
+def boxed_batches(images, batch):
+    """Yield ([(h, w), ...], [letterbox output, ...]) per batch, in order. Files are read by a few threads, one batch ahead of
+    the model, because reading PNGs takes longer than the forward pass; the arrays are the same as without threads."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    chunks = [images[i:i + batch] for i in range(0, len(images), batch)]
+    with ThreadPoolExecutor(LOAD_THREADS) as ex:
+        ahead = []
+        for j in range(len(chunks)):
+            while len(ahead) < 4 and j + len(ahead) < len(chunks):
+                ahead.append([ex.submit(_load_boxed, im) for im in chunks[j + len(ahead)]])
+            got = [f.result() for f in ahead.pop(0)]
+            yield [g[0] for g in got], [g[1] for g in got]
 
 
 def to_batch(arrays, device) -> torch.Tensor:
@@ -133,13 +154,10 @@ def detect(model, images, device=None, batch: int = 16, conf: float = CONF, iou:
     original pixel coordinates. classes: restrict decoding to these class ids (see nms)."""
     device = next(model.parameters()).device  # inputs follow the model; `device` is accepted for call-site clarity only
     results = []
-    for i in range(0, len(images), batch):
-        chunk = [load_image(im) if isinstance(im, str) else im for im in images[i:i + batch]]
-        boxed = [letterbox(im) for im in chunk]
+    for sizes, boxed in boxed_batches(images, batch):
         pred = raw_forward(model, to_batch([b[0] for b in boxed], device))
-        for det, im, (_, r, (px, py)) in zip(nms(pred, conf, iou, max_det, classes), chunk, boxed):
+        for det, (h, w), (_, r, (px, py)) in zip(nms(pred, conf, iou, max_det, classes), sizes, boxed):
             det = det.float().cpu().numpy()
-            h, w = im.shape[:2]
             det[:, [0, 2]] = ((det[:, [0, 2]] - px) / r).clip(0, w)
             det[:, [1, 3]] = ((det[:, [1, 3]] - py) / r).clip(0, h)
             results.append(det)

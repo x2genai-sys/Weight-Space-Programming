@@ -1,0 +1,74 @@
+run dir: /home/test/WSProgramming/wsp_stage_a/results/c_checks/kernel-test_1797413119
+
+## repair_tokenswap trial 0: preparing
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  96%|█████████▌| 279/290 [00:00<00:00, 2750.58it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2781.27it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.40s/it]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.40s/it]
+## repair_tokenswap trial 0: agent kernel-test
+lib/python3.14/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/transformers/generation/utils.py", line 50, in <module>
+    from ..masking_utils import create_masks_for_generate
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/transformers/masking_utils.py", line 18, in <module>
+    from torch._dynamo._trace_wrapped_higher_order_op import TransformGetItemToIndex
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_dynamo/__init__.py", line 13, in <module>
+    from . import (
+    ...<6 lines>...
+    )
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_dynamo/aot_compile.py", line 17, in <module>
+    from torch._dynamo.package import SystemInfo
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_dynamo/package.py", line 1173, in <module>
+    DynamoCache = DiskDynamoCache(os.path.join(cache_dir(), "dynamo"))
+                                               ~~~~~~~~~^^
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_dynamo/package.py", line 1170, in cache_dir
+    return cache_dir()
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_inductor/runtime/cache_dir_utils.py", line 17, in cache_dir
+    os.environ["TORCHINDUCTOR_CACHE_DIR"] = cache_dir = default_cache_dir()
+                                                        ~~~~~~~~~~~~~~~~~^^
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_inductor/runtime/cache_dir_utils.py", line 23, in default_cache_dir
+    sanitized_username = re.sub(r'[\\/:*?"<>|]', "_", getpass.getuser())
+                                                      ~~~~~~~~~~~~~~~^^
+  File "/home/test/miniconda3/lib/python3.14/getpass.py", line 239, in getuser
+    raise OSError('No username set in the environment') from e
+OSError: No username set in the environment
+
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  84%|████████▍ | 243/290 [00:00<00:00, 2414.51it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2456.03it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  81%|████████  | 234/290 [00:00<00:00, 2339.83it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2446.45it/s]
+## repair_tokenswap trial 0: SCORE 0.000  (score 0.000  quality 0.658  quality_start 0.658  quality_clean 0.908)  tensors changed 0  python calls 0  forward used None  [no submission]
+
+## repair_scale trial 0: preparing
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  79%|███████▉  | 229/290 [00:00<00:00, 2279.63it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2381.29it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  1.07it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  1.07it/s]
+## repair_scale trial 0: agent kernel-test
+lib/python3.14/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/transformers/generation/utils.py", line 50, in <module>
+    from ..masking_utils import create_masks_for_generate
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/transformers/masking_utils.py", line 18, in <module>
+    from torch._dynamo._trace_wrapped_higher_order_op import TransformGetItemToIndex
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_dynamo/__init__.py", line 13, in <module>
+    from . import (
+    ...<6 lines>...
+    )
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_dynamo/aot_compile.py", line 17, in <module>
+    from torch._dynamo.package import SystemInfo
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_dynamo/package.py", line 1173, in <module>
+    DynamoCache = DiskDynamoCache(os.path.join(cache_dir(), "dynamo"))
+                                               ~~~~~~~~~^^
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_dynamo/package.py", line 1170, in cache_dir
+    return cache_dir()
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_inductor/runtime/cache_dir_utils.py", line 17, in cache_dir
+    os.environ["TORCHINDUCTOR_CACHE_DIR"] = cache_dir = default_cache_dir()
+                                                        ~~~~~~~~~~~~~~~~~^^
+  File "/home/test/venvs/wsp_c/lib/python3.14/site-packages/torch/_inductor/runtime/cache_dir_utils.py", line 23, in default_cache_dir
+    sanitized_username = re.sub(r'[\\/:*?"<>|]', "_", getpass.getuser())
+                                                      ~~~~~~~~~~~~~~~^^
+  File "/home/test/miniconda3/lib/python3.14/getpass.py", line 239, in getuser
+    raise OSError('No username set in the environment') from e
+OSError: No username set in the environment
+
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  89%|████████▉ | 259/290 [00:00<00:00, 2581.34it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2586.21it/s]
+## repair_scale trial 0: SCORE 0.000  (score 0.000  quality 0.002  quality_start 0.002  quality_clean 0.908)  tensors changed 0  python calls 0  forward used None  [no submission]
+
+records: /home/test/WSProgramming/wsp_stage_a/results/c_checks/kernel-test_1797413119/records.jsonl

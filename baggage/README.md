@@ -21,8 +21,8 @@ Programmers: **Claude** (`claude -p`, subscription login), **Codex** (`codex exe
   Tests check it against ultralytics' predictor, and `train_refs --crosscheck` compares it with ultralytics `val`.
 * **mAP = COCOeval.** `metrics.py` is a port of pycocotools' bbox evaluation; the tests require equality with pycocotools to
   1e-9 on random cases.
-* **Baselines next to every LLM number.** `none` (start, the floor); `imprint` and `lda` (closed-form Fisher rows, keeps the
-  base classes): scripted, no-LLM, no-gradient solutions sent through the same MCP kernel path (the bar an LLM must beat);
+* **Baselines next to every LLM number.** `none` (start, the floor); `imprint`, `lda` (closed-form Fisher rows, keeps the
+  base classes) and `ridge` (the recipe distilled from the Claude agents' own programs, the strongest on `relearn_novel`): scripted, no-LLM, no-gradient solutions sent through the same MCP kernel path (the bar an LLM must beat);
   `vprompt` (YOLOE's own visual prompts, `add_yoloe`); `gradlinear`: the same head rows fitted with gradients on the same dev
   data, and `finetune`: ordinary ultralytics fine-tuning of the whole model on the same dev images (references, **not** WSP;
   `finetune` is the ceiling for the data); `oracle` for repair/relearn (the undamaged model).
@@ -94,7 +94,9 @@ Agent form:
 python -m bwsp.run_agent --references --tasks add_novel            # start scores only
 python -m bwsp.run_agent --agent none       --tasks add_novel
 python -m bwsp.run_agent --agent imprint    --tasks add_novel      # no-LLM baseline through the kernel
+python -m bwsp.run_agent --agent ridge      --tasks add_novel      # strongest closed-form baseline
 python -m bwsp.run_agent --agent gradlinear --tasks add_novel      # USES GRADIENTS (reference)
+python -m bwsp.run_agent --agent replay --replay results/agent/<run>/<task>_t0 --tasks <task> --dev-seed 1   # kept program, no LLM
 python -m bwsp.run_agent --agent claude --model sonnet --tasks add_novel --trials 3
 python -m bwsp.run_agent --agent codex                --tasks add_novel --trials 3
 python -m bwsp.run_agent --agent local --base-url http://127.0.0.1:8000/v1 --tasks add_novel --trials 3
@@ -108,6 +110,8 @@ python -m bwsp.run_text --provider openai     --tasks add_novel
 ```
 Records (prompt, reply, provenance, ledger audit, all metrics, references) go to `results/<form>/<run>/records.jsonl`.
 `--keep-work` keeps the trial work dir (start weights, submission, dev copies).
+`--guide notes|program` adds techniques (and the `ridge` source) to the agent prompt; it is a separate condition (`bwsp/guide.py`).
+All results: `results.md`, rebuilt with `python -m bwsp.collect`. Today's commands: `commands.md`.
 
 ### What the first round showed (details and sources: `LITERATURE.md`)
 `add_novel` and `add_coco` cannot be solved by editing class rows: even gradient-fitted rows reach < 0.01 mAP, because the
@@ -125,7 +129,8 @@ bwsp/
   data.py           YOLO-format splits, k-shot sampling, synthetic test data
   convert_pidray.py PIDray COCO json -> YOLO layout, by category name, with checks
   tasks.py          task definitions, start models, damage, Scorer, submission checks
-  imprint.py        class statistics + imprinting and Fisher (lda) baselines (trusted side only)
+  imprint.py        class statistics + imprinting, Fisher (lda) and ridge baselines (trusted side only)
+  guide.py          optional prompt additions (--guide)      collect.py   results/ -> results.md
   references.py     gradlinear (rows) and finetune (whole model) gradient references
   yoloe.py          YOLOE start (text prompts, fused) and the visual-prompt baseline
   agents.py         bubblewrap sandbox, MCP client, claude / codex / local agents

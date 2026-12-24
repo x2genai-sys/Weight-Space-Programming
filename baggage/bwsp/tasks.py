@@ -28,7 +28,9 @@ from __future__ import annotations
 
 import copy
 import functools
+import hashlib
 import os
+import pickle
 from dataclasses import dataclass, field
 from typing import Dict, List
 
@@ -84,6 +86,7 @@ class Config:
     test_limit: int | None = None        # per test split; None = all images
     test_splits: List[str] = field(default_factory=lambda: list(PIDRAY_TEST_SPLITS))
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
+    eval_cache: str | None = ".bwsp_cache/eval"          # reference predictions (start / clean model); None = no cache
 
 
 # ----------------------------------------------------------------- models
@@ -258,19 +261,28 @@ def test_records(cfg: Config) -> Dict[str, List[dict]]:
 
 
 # ----------------------------------------------------------------- scoring
-def evaluate(model, prep: Prepared, recs_by_split, device, ids=None) -> dict:
-    """mAP per split and pooled. Predictions decoded over prep.eval_ids, mapped to dataset ids; ground truth in dataset ids.
-    ids: model class ids to average over (default prep.target_ids)."""
+def predict(model, prep: Prepared, recs_by_split, device) -> dict:
+    """{split: predictions}, decoded over prep.eval_ids and mapped to dataset class ids."""
     model = model.to(device).eval()
-    ids = prep.target_ids if ids is None else ids
-    ds_ids = [prep.model_to_ds[i] for i in ids]
     m2d = np.full(max(prep.model_to_ds) + 1, -1)
     for m, d in prep.model_to_ds.items():
         m2d[m] = d
-    out, pooled_p, pooled_g = {}, [], []
+    out = {}
     for split, recs in recs_by_split.items():
         preds = yc.detect(model, [r["path"] for r in recs], device=device, classes=prep.eval_ids)
-        preds = [np.concatenate([p[:, :5], m2d[p[:, 5].astype(int)][:, None]], 1) for p in preds]
+        out[split] = [np.concatenate([p[:, :5], m2d[p[:, 5].astype(int)][:, None]], 1) for p in preds]
+    return out
+
+
+def evaluate(model, prep: Prepared, recs_by_split, device, ids=None, preds_by_split=None) -> dict:
+    """mAP per split and pooled; ground truth in dataset ids. ids: model class ids to average over (default prep.target_ids).
+    preds_by_split: predict()'s output, to average over several id sets without running the model again."""
+    if preds_by_split is None:
+        preds_by_split = predict(model, prep, recs_by_split, device)
+    ds_ids = [prep.model_to_ds[i] for i in (prep.target_ids if ids is None else ids)]
+    out, pooled_p, pooled_g = {}, [], []
+    for split, recs in recs_by_split.items():
+        preds = preds_by_split[split]
         gts = [(r["boxes"], r["cls"]) for r in recs]
         out[split] = map_coco(preds, gts, ds_ids)
         pooled_p += preds
@@ -284,22 +296,62 @@ def summary(m: dict) -> dict:
     return {s: dict(map50_95=round(v["map50_95"], 4), map50=round(v["map50"], 4)) for s, v in m.items()}
 
 
+def _fingerprint(model, prep, tests) -> str:
+    """Hash of everything a reference evaluation depends on: weights, decoding, class maps, test images and labels, this code."""
+    h = hashlib.sha256()
+    for k, v in sorted(model.state_dict().items()):
+        h.update(k.encode() + v.detach().cpu().contiguous().numpy().tobytes())
+    h.update(repr((prep.eval_ids, sorted(prep.model_to_ds.items()), yc.SIZE, yc.CONF, yc.NMS_IOU, yc.MAX_DET)).encode())
+    for split, recs in tests.items():
+        for r in recs:
+            h.update(f"{split} {r['path']}".encode() + r["boxes"].tobytes() + r["cls"].tobytes())
+    here = os.path.dirname(os.path.abspath(__file__))
+    for f in ("yolo_core.py", "metrics.py"):
+        with open(os.path.join(here, f), "rb") as fh:
+            h.update(fh.read())
+    return h.hexdigest()[:32]
+
+
 class Scorer:
-    """Scores submissions for one task; caches the start / clean / reference evaluations."""
+    """Scores submissions for one task. The start / clean evaluations are cached on disk (cfg.eval_cache): they are the same
+    for every run of a task. Submissions are always scored afresh."""
 
     def __init__(self, prep: Prepared, cfg: Config):
         self.prep, self.cfg = prep, cfg
         self.tests = test_records(cfg)
-        self.start = evaluate(prep.start_model, prep, self.tests, cfg.device)
         self.refs = {}
+        self.start, base = self._reference(prep.start_model)
         if prep.clean_model is not None:
-            self.refs["clean"] = evaluate(prep.clean_model, prep, self.tests, cfg.device)
+            self.refs["clean"] = self._reference(prep.clean_model)[0]
         if prep.base_ids:
-            self.refs["start_base"] = evaluate(prep.start_model, prep, self.tests, cfg.device, ids=prep.base_ids)
+            self.refs["start_base"] = base
+
+    def _reference(self, model):
+        path = None
+        if self.cfg.eval_cache:
+            path = os.path.join(self.cfg.eval_cache, _fingerprint(model, self.prep, self.tests) + ".pkl")
+            if os.path.exists(path):
+                with open(path, "rb") as fh:
+                    preds = pickle.load(fh)
+                return self._maps(model, preds)
+        preds = predict(model, self.prep, self.tests, self.cfg.device)
+        if path:
+            os.makedirs(self.cfg.eval_cache, exist_ok=True)
+            tmp = f"{path}.{os.getpid()}"
+            with open(tmp, "wb") as fh:
+                pickle.dump(preds, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            os.replace(tmp, path)
+        return self._maps(model, preds)
+
+    def _maps(self, model, preds):
+        """(mAP over the target classes, mAP over the base classes or None) from one set of predictions."""
+        p = self.prep
+        return (evaluate(model, p, self.tests, self.cfg.device, preds_by_split=preds),
+                evaluate(model, p, self.tests, self.cfg.device, ids=p.base_ids, preds_by_split=preds) if p.base_ids else None)
 
     def score(self, model) -> dict:
         p = self.prep
-        m = evaluate(model, p, self.tests, self.cfg.device)
+        m, b = self._maps(model, predict(model, p, self.tests, self.cfg.device))
         res = dict(metrics=summary(m), per_class={p.names[i]: round(m["all"]["per_class"][p.model_to_ds[i]]["ap50_95"], 4)
                                                   for i in p.target_ids})
         if TASKS[p.task]["family"] == "add":
@@ -308,7 +360,6 @@ class Scorer:
                 c = self.refs["clean"]["all"]["map50_95"]
                 res["of_intact"] = res["score"] / c if c > 0 else None
             if p.base_ids:
-                b = evaluate(model, p, self.tests, self.cfg.device, ids=p.base_ids)
                 before = self.refs["start_base"]["all"]["map50_95"]
                 res.update(base_metrics=summary(b), retention=b["all"]["map50_95"] / before if before > 0 else None)
         else:

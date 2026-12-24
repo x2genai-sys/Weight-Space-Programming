@@ -1,0 +1,34 @@
+run dir: /home/test/WSProgramming/wsp_stage_a/results/c_checks/oracle_1797412954
+
+## repair_tokenswap trial 0: preparing
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  97%|█████████▋| 280/290 [00:00<00:00, 2795.33it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2821.90it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.14s/it]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.14s/it]
+## repair_tokenswap trial 0: agent oracle
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  95%|█████████▍| 275/290 [00:00<00:00, 2749.33it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2764.68it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  84%|████████▍ | 245/290 [00:00<00:00, 2427.67it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2545.14it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  80%|████████  | 233/290 [00:00<00:00, 2323.55it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2456.22it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  80%|███████▉  | 231/290 [00:00<00:00, 2295.38it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2354.13it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  76%|███████▌  | 219/290 [00:00<00:00, 2153.73it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2155.73it/s]
+## repair_tokenswap trial 0: SCORE 1.000  (score 1.000  quality 0.908  quality_start 0.658  quality_clean 0.908)  tensors changed 1  python calls 0  forward used None
+
+## repair_scale trial 0: preparing
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  88%|████████▊ | 255/290 [00:00<00:00, 2472.04it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2488.11it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.31s/it]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.31s/it]
+## repair_scale trial 0: agent oracle
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  90%|█████████ | 261/290 [00:00<00:00, 2605.66it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2670.85it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 3008.52it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  64%|██████▍   | 185/290 [00:00<00:00, 1774.04it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 1735.26it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  86%|████████▌ | 250/290 [00:00<00:00, 2488.49it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2536.56it/s]
+## repair_scale trial 0: SCORE 1.000  (score 1.000  quality 0.908  quality_start 0.002  quality_clean 0.908)  tensors changed 1  python calls 0  forward used None
+
+## repair_noise trial 0: preparing
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  83%|████████▎ | 241/290 [00:00<00:00, 2388.77it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2437.63it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.31s/it]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.31s/it]
+## repair_noise trial 0: agent oracle
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  83%|████████▎ | 240/290 [00:00<00:00, 2393.52it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2489.30it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  89%|████████▊ | 257/290 [00:00<00:00, 2554.72it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2647.14it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  84%|████████▍ | 243/290 [00:00<00:00, 2398.79it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2225.96it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  92%|█████████▏| 267/290 [00:00<00:00, 2654.35it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 2695.34it/s]
+## repair_noise trial 0: SCORE 1.000  (score 1.000  quality 0.908  quality_start 0.378  quality_clean 0.908)  tensors changed 4  python calls 0  forward used None
+
+records: /home/test/WSProgramming/wsp_stage_a/results/c_checks/oracle_1797412954/records.jsonl

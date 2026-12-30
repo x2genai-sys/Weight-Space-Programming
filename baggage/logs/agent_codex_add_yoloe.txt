@@ -1,0 +1,12 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/codex_1798606702
+
+## add_yoloe: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0102, "map50": 0.0156}, "hard": {"map50_95": 0.0112, "map50": 0.0198}, "hidden": {"map50_95": 0.0041, "map50": 0.0074}, "all": {"map50_95": 0.0081, "map50": 0.0133}}}
+## add_yoloe trial 0: agent codex (120 dev images)
+## add_yoloe trial 0: SCORE 0.0118  test {"map50_95": 0.0118, "map50": 0.0232}  python calls 23  forward used 1921
+## add_yoloe trial 1: agent codex (120 dev images)
+## add_yoloe trial 1: SCORE 0.0112  test {"map50_95": 0.0112, "map50": 0.021}  python calls 26  forward used 1709
+## add_yoloe trial 2: agent codex (120 dev images)
+## add_yoloe trial 2: SCORE 0.0326  test {"map50_95": 0.0326, "map50": 0.0555}  python calls 20  forward used 1682
+
+records: /home/test/WSProgramming/baggage/results/agent/codex_1798606702/records.jsonl

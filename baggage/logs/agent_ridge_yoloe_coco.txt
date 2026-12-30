@@ -1,0 +1,19 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/ridge_1798439303
+
+## add_yoloe: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0102, "map50": 0.0156}, "hard": {"map50_95": 0.0112, "map50": 0.0198}, "hidden": {"map50_95": 0.0041, "map50": 0.0074}, "all": {"map50_95": 0.0081, "map50": 0.0133}}}
+## add_yoloe trial 0: agent ridge (120 dev images)
+  [kernel] ridge: wrote 3 scales; {'forward_used': 960, 'forward_budget': 2000, 'tool_calls': 1, 'max_tool_calls': 60}
+
+[budget: 960/2000 forward units, 1/60 tool calls]
+## add_yoloe trial 0: SCORE 0.0071  test {"map50_95": 0.0071, "map50": 0.0118}  python calls 1  forward used 960
+
+## add_coco: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}}
+## add_coco trial 0: agent ridge (120 dev images)
+  [kernel] ridge: wrote 3 scales; {'forward_used': 960, 'forward_budget': 2000, 'tool_calls': 1, 'max_tool_calls': 60}
+
+[budget: 960/2000 forward units, 1/60 tool calls]
+## add_coco trial 0: SCORE 0.0224  test {"map50_95": 0.0224, "map50": 0.0349}  python calls 1  forward used 960
+
+records: /home/test/WSProgramming/baggage/results/agent/ridge_1798439303/records.jsonl

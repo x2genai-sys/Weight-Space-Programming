@@ -1,0 +1,12 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/claude_sonnet_notes_1798438453
+
+## relearn_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "clean": {"easy": {"map50_95": 0.4182, "map50": 0.5755}, "hard": {"map50_95": 0.5278, "map50": 0.6911}, "hidden": {"map50_95": 0.2919, "map50": 0.3843}, "all": {"map50_95": 0.4427, "map50": 0.5861}}, "start_base": {"easy": {"map50_95": 0.8921, "map50": 0.9626}, "hard": {"map50_95": 0.7893, "map50": 0.9396}, "hidden": {"map50_95": 0.5961, "map50": 0.7379}, "all": {"map50_95": 0.793, "map50": 0.9074}}}
+## relearn_novel trial 0: agent claude (40 dev images)
+## relearn_novel trial 0: SCORE 0.3365  retention 0.993  of_intact 0.760  test {"map50_95": 0.3365, "map50": 0.4435}  python calls 6  forward used 1200  cost $0.19
+## relearn_novel trial 1: agent claude (40 dev images)
+## relearn_novel trial 1: SCORE 0.3582  retention 0.996  of_intact 0.809  test {"map50_95": 0.3582, "map50": 0.4689}  python calls 8  forward used 1640  cost $0.21
+## relearn_novel trial 2: agent claude (40 dev images)
+## relearn_novel trial 2: SCORE 0.3622  retention 0.999  of_intact 0.818  test {"map50_95": 0.3622, "map50": 0.4692}  python calls 9  forward used 860  cost $0.22  AUDIT {'manual optimiser': 1}
+
+records: /home/test/WSProgramming/baggage/results/agent/claude_sonnet_notes_1798438453/records.jsonl

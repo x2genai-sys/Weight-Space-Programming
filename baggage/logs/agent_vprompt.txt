@@ -1,0 +1,8 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/vprompt_1798439959
+
+## add_yoloe: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0102, "map50": 0.0156}, "hard": {"map50_95": 0.0112, "map50": 0.0198}, "hidden": {"map50_95": 0.0041, "map50": 0.0074}, "all": {"map50_95": 0.0081, "map50": 0.0133}}}
+## add_yoloe trial 0: agent vprompt (120 dev images)
+## add_yoloe trial 0: SCORE 0.0326  test {"map50_95": 0.0326, "map50": 0.0563}  python calls 0  forward used None
+
+records: /home/test/WSProgramming/baggage/results/agent/vprompt_1798439959/records.jsonl

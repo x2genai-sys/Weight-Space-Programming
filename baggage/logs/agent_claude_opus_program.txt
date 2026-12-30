@@ -1,0 +1,21 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/claude_opus_program_1798453903
+
+## add_yoloe: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0102, "map50": 0.0156}, "hard": {"map50_95": 0.0112, "map50": 0.0198}, "hidden": {"map50_95": 0.0041, "map50": 0.0074}, "all": {"map50_95": 0.0081, "map50": 0.0133}}}
+## add_yoloe trial 0: agent claude (120 dev images)
+## add_yoloe trial 0: SCORE 0.0894  test {"map50_95": 0.0894, "map50": 0.1468}  python calls 29  forward used 2000  cost $2.30
+## add_yoloe trial 1: agent claude (120 dev images)
+## add_yoloe trial 1: SCORE 0.0806  test {"map50_95": 0.0806, "map50": 0.1259}  python calls 23  forward used 1920  cost $1.48
+## add_yoloe trial 2: agent claude (120 dev images)
+## add_yoloe trial 2: SCORE 0.0755  test {"map50_95": 0.0755, "map50": 0.1179}  python calls 21  forward used 1920  cost $1.23  AUDIT {'file system': 1}
+
+## add_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "start_base": {"easy": {"map50_95": 0.8839, "map50": 0.9628}, "hard": {"map50_95": 0.7879, "map50": 0.9376}, "hidden": {"map50_95": 0.593, "map50": 0.7308}, "all": {"map50_95": 0.7896, "map50": 0.9074}}}
+## add_novel trial 0: agent claude (40 dev images)
+## add_novel trial 0: SCORE 0.0252  retention 0.990  test {"map50_95": 0.0252, "map50": 0.0528}  python calls 24  forward used 1600  cost $2.18
+## add_novel trial 1: agent claude (40 dev images)
+## add_novel trial 1: SCORE 0.0136  retention 0.995  test {"map50_95": 0.0136, "map50": 0.0304}  python calls 21  forward used 1880  cost $2.00  AUDIT {'manual optimiser': 2}
+## add_novel trial 2: agent claude (40 dev images)
+## add_novel trial 2: SCORE 0.0118  retention 0.998  test {"map50_95": 0.0118, "map50": 0.0242}  python calls 23  forward used 1201  cost $1.84
+
+records: /home/test/WSProgramming/baggage/results/agent/claude_opus_program_1798453903/records.jsonl

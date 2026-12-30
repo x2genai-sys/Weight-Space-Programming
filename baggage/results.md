@@ -4,49 +4,62 @@ The tables are generated from the run records (`python -m bwsp.collect`); the te
 Score of the `add_*` and `relearn_*` tasks: mAP50-95 of the target classes on the held-out test images. `repair_*`: share of the
 damage undone. Retention: base-class mAP after / before the edit.
 
-## Where we stand (updated 2026-12-28; last run 2026-12-24)
+## Where we stand (updated 2026-12-30; last run 2026-12-30, codex add_yoloe still running)
 
 1. **`relearn_novel` works with Claude.** Opus recovers 83 % of the intact detector's mAP on the four erased classes (0.366, 6 trials,
    0.339-0.383), Sonnet 58 % (0.257, 0.099-0.344), both with base classes untouched (retention > 0.99). No gradients: the submitted
    programs are closed-form ridge / LDA solves; all but three (Sonnet) choose settings by cross-validation on the dev images.
+   **New:** Sonnet given the technique notes (`--guide notes`, 3 trials) reaches 0.352 (0.336-0.362, 80 % of intact), up from 0.257
+   unguided, with every trial above the unguided mean.
 2. **Most of that gain is a recipe, and the recipe can be written down.** `ridge`, a fixed script distilled from those programs, scores
-   0.370 on the full test (retention 1.000), level with the Opus mean of 0.366. The older closed-form baseline `lda` scores 0.054 on
-   150 images per split (`ridge` there: 0.371). On `add_novel`, `ridge` scores 0.0137, against 0.0044 for gradient-fitted rows and
-   0.0024 for Sonnet (prompt version 1): about 3x better, but still far from a usable detector.
-   So on this task the LLM's contribution was finding the recipe; from now on an LLM has to beat `ridge`, not `lda`.
-3. **Codex now has valid results on `relearn_novel`: mean 0.181 (3 trials: 0.051, 0.248, 0.243).** That is 41 % of the intact mAP,
-   about half of Opus and of `ridge`. In trials 1 and 2 the base classes are untouched; in trial 0 retention fell to 0.774 although no
-   base row was edited, probably because the new rows outscore the base rows in the same cells (not checked). The 7 earlier
-   Codex trials stay void (our tooling, not the model). Which model served the runs is not recorded (Codex default).
-4. **What separates good from bad programs is the method, not only the model.** Read from the code of all 15 valid Claude and Codex
-   trials on `relearn_novel`:
+   0.370 on the full test (retention 1.000), level with the Opus mean of 0.366. The older closed-form baseline `lda` scores 0.048 on
+   the full `relearn_novel` test (0.054 on 150 images per split earlier). On `add_novel`, `ridge` scores 0.0137, against 0.0044 for
+   gradient-fitted rows and 0.0024 for Sonnet (prompt version 1).
+   **New:** `add_novel` and `add_yoloe` with the program given (`--guide program`, Opus, 6 trials each) score 0.018 and 0.080, above
+   `ridge` (0.014 and 0.007 on the full test). The `add_novel` gain is small. Still, on `add_novel` a gradient fine-tune of the whole
+   model (`finetune`, 1 trial) scores 0.079 with retention 0.215: far above every weight-space result so far. "Better than gradients"
+   therefore does not hold on `add_novel`.
+3. **Codex: 6 valid trials on `relearn_novel`, mean 0.174 (0.042-0.268).** That is 39 % of the intact mAP, about half of Opus and of
+   `ridge`. The 6 earlier Codex trials stay void (our tooling, not the model). Which model served the runs is not recorded (Codex
+   default). **New:** Codex with `--guide notes` (3 trials) does not improve: mean 0.125 (0.020-0.312), so for Codex the gap is not
+   only know-how. Three trials are a weak basis for that; more would be needed to say it firmly.
+4. **What separates good from bad programs is the method, not only the model.** Read from the code of the valid Claude and Codex
+   trials on `relearn_novel` (unguided, before the notes runs):
 
    | program | trials | test score |
    |---|---|---|
    | positives chosen by the IoU of the predicted box, settings chosen by cross-validation over images | 6 Opus, 3 Sonnet | 0.279 - 0.383 |
-   | positives from cell position, settings chosen on the images that were fitted (or not tuned) | 3 Codex, 3 Sonnet | 0.051 - 0.254 |
+   | positives from cell position, settings chosen on the images that were fitted (or not tuned) | 6 Codex, 3 Sonnet | 0.042 - 0.268 |
 
-   The two groups do not overlap. Codex shows the cost: trial 1 spent 1,962 of 2,000 forward units tuning on the fitted images
-   and reported 0.725 on them, against 0.248 on the test set. This is an observation, not a controlled comparison: the two habits always
-   occur together, and all Opus runs are in the first group. `commands.md` section 1 tests it by giving Codex and Sonnet the
-   techniques (`--guide notes`).
-5. **`add_yoloe`: Sonnet 0.046 (3 trials).** `ridge` does not carry over to it (0.012 on 150 images per test split). The old "manual
-   optimiser" flags on these trials were false alarms: the pattern matched loops over the 120 dev images.
-6. **The local model is dropped.** Best score 0.003 in 5 `relearn_novel` trials, one without a submission; two trials destroyed the
+   (Codex trials 3-5 were checked by reading their code: no IoU and no cross-validation, so they belong to the second group.)
+
+   The two groups do not overlap. Codex shows the cost: trial 1 of the first Codex batch spent 1,962 of 2,000 forward units tuning on
+   the fitted images and reported 0.725 on them, against 0.248 on the test set. This is an observation, not a controlled comparison: the
+   two habits always occur together. The notes runs (Sonnet 3, Codex 3) are not yet classified by reading their code.
+5. **`add_yoloe`: Opus with the program 0.080 (6 trials, 0.071-0.089), unguided Sonnet 0.046 (3 trials).** Baselines on the full test:
+   `none` 0.008, `vprompt` (YOLOE's own visual prompts) 0.033, `ridge` 0.007, `lda` 0.002. The 0.012 quoted earlier for `ridge` was on
+   150 images per split; the table uses the full test. The old "manual optimiser" flags on these trials were false alarms: the pattern
+   matched loops over the 120 dev images.
+   **Unguided Opus** is not yet run (its last attempt was interrupted); **unguided Codex** is running now (`commands.md`, round 3).
+6. **`add_coco`: `ridge` 0.022, `gradlinear` 0.008** (1 trial each, full test).
+7. **The local model is dropped.** Best score 0.003 in 5 `relearn_novel` trials, one without a submission; two trials destroyed the
    base classes.
 
 ## Read these numbers with care
 
 - Every trial so far used the same 40 (or 120) dev images, `--dev-seed 0`. The spread between trials is the LLM's variation, not the
-  variation from the choice of images. `commands.md` section 4 measures the second.
+  variation from the choice of images. `commands.md` round 3 (replay) measures the second.
 - Dev scores are far above test scores for every programmer, also when cross-validated (Opus about 0.84 against 0.37). The dev images come
   from the training split, so the start network has already seen them. Use dev scores to compare settings, not to predict the test.
-- Three Codex trials with one failure among them make a weak mean; `commands.md` section 1 brings Codex to 6, like Opus and Sonnet.
+- Codex has 6 valid trials on `relearn_novel`; the notes variant has only 3. The mean of 3 is a weak basis.
 - `ridge` was distilled from programs whose test scores we had already seen. Its settings are copied from one of them and were not
   tuned on test images, but it is not an independent baseline: it shows what the recipe is worth, not what one would have tried first.
-- The round-2 smoke numbers (300 images per split: `lda` 0.056, `gradlinear` 0.176, `finetune` 0.251 on `relearn_novel`) are not in the
-  tables. Their full-test runs are in `commands.md` section 2 and have not been run yet; until then "better than gradients" is not established.
+- Two Opus `--guide program` runs exist for each task (3 trials each, different run directories, 12-28); they are pooled as 6 trials.
+  The first one has no log file in `logs/`; its records are in `results/agent/claude_opus_program_1798441229/`.
 - Guided runs (`+ guide:`) were given techniques or a program, so they are listed apart from unguided ones.
+- Audit flags checked on 2026-12-30: `claude_opus_program_1798453903/add_yoloe_t2` ("file system") is a `subprocess` call that only
+  reads `free -g` and `nproc`; `claude_opus_program_1798453903/add_novel_t1` ("manual optimiser") is `for _ in range(480)`, a sampling
+  loop with no optimiser. Both are false alarms.
 
 ## Tables
 
@@ -56,6 +69,7 @@ damage undone. Retention: base-class mAP after / before the edit.
 
 | programmer | prompt | dev seed | networks | test images | trials (void) | score mean | min - max | retention | of intact | cost per trial |
 |---|---|---|---|---|---|---|---|---|---|---|
+| ridge | - | 0 | refs | all | 1 (0) | 0.0224 | - | - | - | - |
 | gradlinear (gradients) | - | 0 | refs | all | 1 (0) | 0.0079 | - | - | - | - |
 | imprint | - | 0 | refs | all | 1 (0) | 0.0006 | - | - | - | - |
 | none | - | 0 | refs | all | 1 (0) | 0.0000 | - | - | - | - |
@@ -64,9 +78,12 @@ damage undone. Retention: base-class mAP after / before the edit.
 
 | programmer | prompt | dev seed | networks | test images | trials (void) | score mean | min - max | retention | of intact | cost per trial |
 |---|---|---|---|---|---|---|---|---|---|---|
+| finetune (gradients) | - | 0 | refs | all | 1 (0) | 0.0793 | - | 0.215 | - | - |
+| claude opus + guide:program | 2 | 0 | refs | all | 6 (0) | 0.0184 | 0.0118 - 0.0252 | 0.983 | - | $1.84 |
 | ridge | - | 0 | refs | all | 1 (0) | 0.0137 | - | 0.999 | - | - |
 | gradlinear (gradients) | - | 0 | refs | all | 1 (0) | 0.0044 | - | 0.936 | - | - |
 | claude sonnet | 1 | 0 | refs | all | 4 (0) | 0.0024 | 0.0013 - 0.0037 | 0.961 | - | $0.14 |
+| lda | - | 0 | refs | all | 1 (0) | 0.0006 | - | 0.998 | - | - |
 | imprint | - | 0 | refs | all | 1 (0) | 0.0004 | - | 0.118 | - | - |
 | local qwen3-coder | 1 | 0 | refs | all | 2 (0), 2 without submission | 0.0000 | 0.0000 - 0.0000 | 1.000 | - | - |
 | none | - | 0 | refs | all | 1 (0) | 0.0000 | - | 1.000 | - | - |
@@ -76,7 +93,12 @@ damage undone. Retention: base-class mAP after / before the edit.
 
 | programmer | prompt | dev seed | networks | test images | trials (void) | score mean | min - max | retention | of intact | cost per trial |
 |---|---|---|---|---|---|---|---|---|---|---|
+| claude opus + guide:program | 2 | 0 | refs | all | 6 (0) | 0.0801 | 0.0708 - 0.0894 | - | - | $1.79 |
 | claude sonnet | 2 | 0 | refs | all | 3 (0) | 0.0457 | 0.0389 - 0.0558 | - | - | $0.31 |
+| vprompt | - | 0 | refs | all | 1 (0) | 0.0326 | - | - | - | - |
+| none | - | 0 | refs | all | 1 (0) | 0.0081 | - | - | - | - |
+| ridge | - | 0 | refs | all | 1 (0) | 0.0071 | - | - | - | - |
+| lda | - | 0 | refs | all | 1 (0) | 0.0021 | - | - | - | - |
 
 ### `relearn_novel`
 
@@ -84,8 +106,12 @@ damage undone. Retention: base-class mAP after / before the edit.
 |---|---|---|---|---|---|---|---|---|---|---|
 | ridge | - | 0 | refs | all | 1 (0) | 0.3699 | - | 1.000 | 0.835 | - |
 | claude opus | 2 | 0 | refs | all | 6 (0) | 0.3656 | 0.3385 - 0.3827 | 0.999 | 0.826 | $0.56 |
+| claude sonnet + guide:notes | 2 | 0 | refs | all | 3 (0) | 0.3523 | 0.3365 - 0.3622 | 0.996 | 0.796 | $0.21 |
 | claude sonnet | 2 | 0 | refs | all | 6 (0) | 0.2571 | 0.0990 - 0.3443 | 0.997 | 0.581 | $0.15 |
-| codex | 2 | 0 | refs | all | 3 (6) | 0.1807 | 0.0514 - 0.2479 | 0.925 | 0.408 | - |
+| finetune (gradients) | - | 0 | refs | all | 1 (0) | 0.2359 | - | 0.330 | 0.533 | - |
+| codex | 2 | 0 | refs | all | 6 (6) | 0.1742 | 0.0416 - 0.2676 | 0.935 | 0.393 | - |
+| codex + guide:notes | 2 | 0 | refs | all | 3 (0) | 0.1248 | 0.0197 - 0.3116 | 0.999 | 0.282 | - |
+| lda | - | 0 | refs | all | 1 (0) | 0.0476 | - | 0.999 | 0.107 | - |
 | local qwen3-coder | 2 | 0 | refs | all | 5 (0), 1 without submission | 0.0006 | 0.0000 - 0.0030 | 0.591 | 0.001 | - |
 
 ### `repair_noise`
@@ -117,8 +143,11 @@ damage undone. Retention: base-class mAP after / before the edit.
 
 ### Audit flags (a pattern matched the code; read it before using the score)
 
+- `claude_opus_program_1798453903/add_yoloe_t2`: {'file system': 1}
+- `claude_opus_program_1798453903/add_novel_t1`: {'manual optimiser': 2}
 - `claude_sonnet_1798004660/add_novel_t0`: {'manual optimiser': 2}
 - `claude_sonnet_1798004660/add_novel_t1`: {'manual optimiser': 2}
+- `claude_sonnet_notes_1798438453/relearn_novel_t2`: {'manual optimiser': 1}
 - `local_qwen3-coder_1798002986/add_novel_t0`: {'file system': 1}
 - `local_qwen3-coder_1798020326/relearn_novel_t0`: {'file system': 43}
 - `local_qwen3-coder_1798020326/relearn_novel_t1`: {'file system': 54}

@@ -1,0 +1,27 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/lda_1798439602
+
+## relearn_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "clean": {"easy": {"map50_95": 0.4182, "map50": 0.5755}, "hard": {"map50_95": 0.5278, "map50": 0.6911}, "hidden": {"map50_95": 0.2919, "map50": 0.3843}, "all": {"map50_95": 0.4427, "map50": 0.5861}}, "start_base": {"easy": {"map50_95": 0.8921, "map50": 0.9626}, "hard": {"map50_95": 0.7893, "map50": 0.9396}, "hidden": {"map50_95": 0.5961, "map50": 0.7379}, "all": {"map50_95": 0.793, "map50": 0.9074}}}
+## relearn_novel trial 0: agent lda (40 dev images)
+  [kernel] lda: wrote 3 scales
+
+[budget: 40/2000 forward units, 1/60 tool calls]
+## relearn_novel trial 0: SCORE 0.0476  retention 0.999  of_intact 0.107  test {"map50_95": 0.0476, "map50": 0.0685}  python calls 1  forward used 40
+
+## add_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "start_base": {"easy": {"map50_95": 0.8839, "map50": 0.9628}, "hard": {"map50_95": 0.7879, "map50": 0.9376}, "hidden": {"map50_95": 0.593, "map50": 0.7308}, "all": {"map50_95": 0.7896, "map50": 0.9074}}}
+## add_novel trial 0: agent lda (40 dev images)
+  [kernel] lda: wrote 3 scales
+
+[budget: 40/2000 forward units, 1/60 tool calls]
+## add_novel trial 0: SCORE 0.0006  retention 0.998  test {"map50_95": 0.0006, "map50": 0.0021}  python calls 1  forward used 40
+
+## add_yoloe: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0102, "map50": 0.0156}, "hard": {"map50_95": 0.0112, "map50": 0.0198}, "hidden": {"map50_95": 0.0041, "map50": 0.0074}, "all": {"map50_95": 0.0081, "map50": 0.0133}}}
+## add_yoloe trial 0: agent lda (120 dev images)
+  [kernel] lda: wrote 3 scales
+
+[budget: 120/2000 forward units, 1/60 tool calls]
+## add_yoloe trial 0: SCORE 0.0021  test {"map50_95": 0.0021, "map50": 0.0049}  python calls 1  forward used 120
+
+records: /home/test/WSProgramming/baggage/results/agent/lda_1798439602/records.jsonl

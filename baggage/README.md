@@ -12,6 +12,19 @@ saw. This follows the method of `../wsp_stage_a` (A2 write, Stage C agent with t
 Programmers: **Claude** (`claude -p`, subscription login), **Codex** (`codex exec`, ChatGPT login), **local** llama.cpp
 (`llama-server --jinja`, OpenAI-compatible). Dataset: **PIDray** (12 classes; academic, non-commercial use only).
 
+## Results so far (2026-12-30)
+
+Full tables, the reading of them and the open questions: `results.md`. Test mAP50-95, mean over trials, full test split.
+
+| task | best LLM run | strongest baseline (no LLM) | gradient reference |
+|---|---|---|---|
+| `relearn_novel` | Opus 0.366 (6 trials); Sonnet with `--guide notes` 0.352 (3); Codex 0.174 (6) | `ridge` 0.370 | `finetune` 0.236 |
+| `add_novel` | Opus with `--guide program` 0.018 (6) | `ridge` 0.014 | `finetune` 0.079 |
+| `add_yoloe` | Opus with `--guide program` 0.080 (6); Sonnet unguided 0.046 (3) | `vprompt` 0.033 | - |
+| `add_coco` | not run with an LLM yet | `ridge` 0.022 (1 trial) | `gradlinear` 0.008 |
+
+The local model is dropped. Repair tasks have not been run with an LLM yet. Commands still to run: `commands.md`.
+
 ## What makes the numbers trustworthy
 
 * **Held-out scoring.** The agent's work dir contains only the start weights, the k-shot dev images and labels (from PIDray

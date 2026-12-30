@@ -5,18 +5,19 @@ edited, except for a "Status" line added under a section when its runs finish. R
 **one command at a time** (one GPU). Results land in `results/agent/<run>/records.jsonl`; `python -m bwsp.collect` turns all of
 them into the tables of `results.md`. **(free)** = no LLM calls. The local model is dropped; its code path is still there.
 
-## Status (as of 2026-12-30, 10:00)
+## Status (as of 2026-12-30, evening)
 
 | experiment | state |
 |---|---|
 | tests (48 passed), `ridge` on `relearn_novel`, `add_novel`, `add_yoloe`, `add_coco`; `lda`, `vprompt`, `none`, `finetune` (round 2) | done |
 | Codex trials 3-5 on `relearn_novel`; `--guide notes` (Codex 3, Sonnet 3) | done (`logs/agent_codex_relearn_r3_t345.txt`, `logs/agent_codex_relearn_notes.txt`, `logs/agent_claude_sonnet_relearn_notes.txt`) |
 | `--guide program` on `add_yoloe` and `add_novel` (Opus) | done, 6 trials each |
-| `--guide program` (Sonnet, Codex) on `add_yoloe` and `add_novel` | to run, round 3 |
-| unguided `add_yoloe`: Codex | running (started 2026-12-30 morning, `logs/agent_codex_add_yoloe.txt`) |
-| unguided `add_yoloe`: Opus | to run, round 3 (the earlier log is empty: interrupted) |
-| `gradlinear` on `relearn_novel` and `add_yoloe` | to run, round 3 |
-| replay on other dev images and on a second network | to run, round 3 |
+| `--guide program` (Sonnet) on `add_yoloe` and `add_novel` | done, round 3 (3 trials each) |
+| `--guide program` (Codex) on `add_yoloe` and `add_novel` | run, but all 6 trials VOID: "workspace is out of credits" before any tool call; repeat when the account has credit |
+| unguided `add_yoloe`: Codex | done, 3 valid trials (`logs/agent_codex_add_yoloe.txt`) |
+| unguided `add_yoloe`: Opus | done, 3 trials (`logs/agent_claude_opus_add_yoloe.txt`) |
+| `gradlinear` on `relearn_novel` and `add_yoloe` | done, 1 trial each |
+| replay on other dev images and on a second network | not run (round 3 steps 4 and 5) |
 | repair tasks | to run, later |
 
 "To run" means that neither a record in `results/` nor a log in `logs/` exists for it.
@@ -89,7 +90,7 @@ python -m bwsp.run_agent --agent finetune   --tasks relearn_novel add_novel     
 
 ### 3. Beat `ridge`: the LLM starts from the program (LLM, main experiment)
 
-*Status 2026-12-30: Opus done (6 trials each). Sonnet and Codex not yet (round 3). Unguided Opus `add_yoloe` not yet (round 3); unguided Codex `add_yoloe` running.*
+*Status 2026-12-30: Opus done (6 trials each). Sonnet done (round 3, 3 trials each). Codex void (out of credits), to repeat. Unguided Opus and Codex `add_yoloe` done (round 3).*
 
 
 `add_novel` and `add_yoloe` have the most room. The question is whether the LLM improves on the program it is given.
@@ -158,7 +159,11 @@ Today, in this order, one after the other. Check each finished before starting t
 **Step 0.** Wait for the running job (unguided Codex `add_yoloe`, section 3 of round 2) to finish. It writes
 `results/agent/codex_1798606702/` and `logs/agent_codex_add_yoloe.txt`. Do not start a second GPU job before it ends.
 
+*Status 2026-12-30: done. The Codex job finished (3 valid trials, `logs/agent_codex_add_yoloe.txt`).*
+
 **Step 1 (free, no LLM; reference with gradients).** `gradlinear` on the two tasks it lacks on the full test:
+
+*Status 2026-12-30: done. `relearn_novel` 0.165 (1 trial), `add_yoloe` 0.018 (1 trial).*
 
 ```bash
 python -m bwsp.run_agent --agent gradlinear --tasks relearn_novel add_yoloe 2>&1 | tee logs/agent_gradlinear_r3.txt
@@ -166,11 +171,15 @@ python -m bwsp.run_agent --agent gradlinear --tasks relearn_novel add_yoloe 2>&1
 
 **Step 2 (LLM).** Unguided Opus on `add_yoloe`, the rerun of the interrupted one (its old log is empty and is overwritten):
 
+*Status 2026-12-30: done. Opus unguided `add_yoloe` 0.070 (3 trials, 0.057-0.081).*
+
 ```bash
 python -m bwsp.run_agent --agent claude --model opus --tasks add_yoloe --trials 3 2>&1 | tee logs/agent_claude_opus_add_yoloe.txt
 ```
 
 **Step 3 (LLM).** The Sonnet and Codex counterparts of the Opus `--guide program` runs (section 3, round 2):
+
+*Status 2026-12-30: Sonnet done (`add_yoloe` 0.054, `add_novel` 0.021, 3 trials each). Codex void: all 6 trials stopped with "workspace is out of credits" before any tool call. Repeat the Codex line when the account has credit.*
 
 ```bash
 python -m bwsp.run_agent --agent claude --model sonnet --guide program --tasks add_yoloe add_novel --trials 3 2>&1 | tee logs/agent_claude_sonnet_program.txt
@@ -178,6 +187,8 @@ python -m bwsp.run_agent --agent codex                 --guide program --tasks a
 ```
 
 **Step 4 (free, no LLM).** Do the programs generalise? Section 4 of round 2, unchanged, on dev seeds 1 and 2 (8 runs):
+
+*Status 2026-12-30: not run.*
 
 ```bash
 for S in 1 2; do
@@ -190,6 +201,8 @@ done
 ```
 
 **Step 5 (free, 50 minutes GPU, only if time is left).** The second network of section 4, round 2. Run it alone:
+
+*Status 2026-12-30: not run.*
 
 ```bash
 python -m bwsp.train_refs --which full12 --epochs 50 --seed 1 --refs refs_s1 2>&1 | tee logs/train_full12_s1.txt

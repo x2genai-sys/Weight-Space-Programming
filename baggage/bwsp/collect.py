@@ -29,6 +29,8 @@ def infra_failure(rec, trial_dir):
             return "kernel connection lost"
         if "user cancelled" in text:
             return "tool calls cancelled by codex"
+        if "out of credits" in text:
+            return "codex workspace out of credits (no model run)"
     return None
 
 

@@ -18,11 +18,12 @@ Full tables, the reading of them and the open questions: `results.md`. Test mAP5
 
 | task | best LLM run | strongest baseline (no LLM) | gradient reference |
 |---|---|---|---|
-| `relearn_novel` | Opus 0.366 (6 trials); Sonnet with `--guide notes` 0.352 (3); Codex 0.174 (6) | `ridge` 0.370 | `finetune` 0.236 |
-| `add_novel` | Opus with `--guide program` 0.018 (6) | `ridge` 0.014 | `finetune` 0.079 |
-| `add_yoloe` | Opus with `--guide program` 0.080 (6); Sonnet unguided 0.046 (3) | `vprompt` 0.033 | - |
+| `relearn_novel` | Opus 0.366 (6 trials); Sonnet with `--guide notes` 0.352 (3); Codex 0.174 (6) | `ridge` 0.370 | `finetune` 0.236; `gradlinear` 0.165 |
+| `add_novel` | Sonnet with `--guide program` 0.021 (3); Opus with `--guide program` 0.018 (6) | `ridge` 0.014 | `finetune` 0.079 |
+| `add_yoloe` | Opus with `--guide program` 0.080 (6); Opus unguided 0.070 (3); Sonnet with `--guide program` 0.054 (3); Codex unguided 0.019 (3) | `vprompt` 0.033 | `gradlinear` 0.018 |
 | `add_coco` | not run with an LLM yet | `ridge` 0.022 (1 trial) | `gradlinear` 0.008 |
 
+Codex with `--guide program` has no valid trial: its runs stopped for lack of workspace credit before any tool call (void).
 The local model is dropped. Repair tasks have not been run with an LLM yet. Commands still to run: `commands.md`.
 
 ## What makes the numbers trustworthy

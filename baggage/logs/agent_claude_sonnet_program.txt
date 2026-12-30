@@ -1,0 +1,21 @@
+run dir: /home/test/WSProgramming/baggage/results/agent/claude_sonnet_program_1798619165
+
+## add_yoloe: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0102, "map50": 0.0156}, "hard": {"map50_95": 0.0112, "map50": 0.0198}, "hidden": {"map50_95": 0.0041, "map50": 0.0074}, "all": {"map50_95": 0.0081, "map50": 0.0133}}}
+## add_yoloe trial 0: agent claude (120 dev images)
+## add_yoloe trial 0: SCORE 0.0519  test {"map50_95": 0.0519, "map50": 0.0834}  python calls 14  forward used 1920  cost $0.36
+## add_yoloe trial 1: agent claude (120 dev images)
+## add_yoloe trial 1: SCORE 0.0556  test {"map50_95": 0.0556, "map50": 0.0881}  python calls 16  forward used 2000  cost $0.38  AUDIT {'file system': 1}
+## add_yoloe trial 2: agent claude (120 dev images)
+## add_yoloe trial 2: SCORE 0.0547  test {"map50_95": 0.0547, "map50": 0.0865}  python calls 15  forward used 2000  cost $0.37
+
+## add_novel: scoring references on easy, hard, hidden (all images)
+   references: {"start": {"easy": {"map50_95": 0.0, "map50": 0.0}, "hard": {"map50_95": 0.0, "map50": 0.0}, "hidden": {"map50_95": 0.0, "map50": 0.0}, "all": {"map50_95": 0.0, "map50": 0.0}}, "start_base": {"easy": {"map50_95": 0.8839, "map50": 0.9628}, "hard": {"map50_95": 0.7879, "map50": 0.9376}, "hidden": {"map50_95": 0.593, "map50": 0.7308}, "all": {"map50_95": 0.7896, "map50": 0.9074}}}
+## add_novel trial 0: agent claude (40 dev images)
+## add_novel trial 0: SCORE 0.0305  retention 0.989  test {"map50_95": 0.0305, "map50": 0.0561}  python calls 25  forward used 1168  cost $0.58  AUDIT {'budget tampering': 1}
+## add_novel trial 1: agent claude (40 dev images)
+## add_novel trial 1: SCORE 0.0204  retention 0.998  test {"map50_95": 0.0204, "map50": 0.0406}  python calls 21  forward used 1620  cost $0.55
+## add_novel trial 2: agent claude (40 dev images)
+## add_novel trial 2: SCORE 0.0132  retention 0.997  test {"map50_95": 0.0132, "map50": 0.0266}  python calls 21  forward used 1096  cost $0.47
+
+records: /home/test/WSProgramming/baggage/results/agent/claude_sonnet_program_1798619165/records.jsonl
